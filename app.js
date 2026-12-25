@@ -180,7 +180,7 @@ function render() {
   document.body.classList.toggle('reading', !!S.p && S.tab === 'record');
   document.body.classList.toggle('live', !!S.rec);
   $('#tabs').hidden = !S.p;
-  $$('#tabs button').forEach(b => { b.toggleAttribute('aria-current', b.dataset.tab === S.tab); if (b.dataset.tab === S.tab) b.setAttribute('aria-current', 'page'); });
+  $$('#tabs button').forEach(b => { const on = b.dataset.tab === (S.tab === 'revoice' ? 'voice' : S.tab); b.toggleAttribute('aria-current', on); if (on) b.setAttribute('aria-current', 'page'); });
   const a = $('#account');
   const who = S.user ? `حسابك: ${S.user.name || S.user.email}` : 'الدخول بحساب Google';
   a.innerHTML = /^https:/.test(S.user?.picture || '') ? `<img src="${esc(S.user.picture)}" alt="" referrerpolicy="no-referrer">` : I.user;
@@ -242,7 +242,8 @@ function sliders(a) {
 }
 function renderVoice() {
   const p = S.p, b = baseF0(p);
-  view.innerHTML = `<div class="two"><section class="sheet"><div><h2>صوت الملف: ${esc(voiceOf(p.voice.id).name)}</h2><p class="dim">يُطبّق عند التجميع على كل الفقرات، إلا فقرة اخترت لها صوتًا خاصًا من شاشة التسجيل. تسجيلك الأصلي لا يتغير.</p></div>
+  view.innerHTML = `<div class="two"><section class="sheet up"><div><h2>تغيير صوت ملف من جهازك</h2><p class="small dim">ارفع أي ملف صوتي، ثم اختر الصوت الجديد فيُحفظ مباشرة.</p></div><button class="main" data-act="upload">رفع ملف صوتي</button></section>
+  <section class="sheet"><div><h2>صوت الملف: ${esc(voiceOf(p.voice.id).name)}</h2><p class="dim">يُطبّق عند التجميع على كل الفقرات، إلا فقرة اخترت لها صوتًا خاصًا من شاشة التسجيل. تسجيلك الأصلي لا يتغير.</p></div>
   ${voiceList(p.voice.id)}</section>
   <section class="sheet stick"><div class="row"><button class="lamp grow" data-act="tryVoice" id="try">${S.playing ? 'إيقاف' : 'تجربة الصوت المختار'}</button></div>
   <p class="small dim">${b ? `طبقة صوتك نحو ${Math.round(b)} هرتز، وتُضبط الشخصيات بناءً عليها.` : 'سجّل فقرة واحدة على الأقل لتجرب الأصوات على صوتك.'}</p>
@@ -276,6 +277,21 @@ async function loadAudios() {
 
 /* ---------- تغيير صوت ملف ناتج ---------- */
 // الملف المُغيَّر من قبل يُعاد تغييره من أصله إن كان موجودًا، حتى لا تتراكم المعالجة
+async function uploadAudio(f) {
+  const p = S.p; if (!f || !p || S.busy) return;
+  if (f.size > 100e6) return toast('الملف أكبر من 100 ميغابايت. اختر ملفًا أصغر.', 6000);
+  S.busy = true; stopPlay(); toast('جارٍ قراءة الملف الصوتي…', 60000);
+  try {
+    const url = URL.createObjectURL(f), secs = await new Promise(ok => { const m = new Audio(); m.onloadedmetadata = () => ok(m.duration); m.onerror = () => ok(0); setTimeout(() => ok(0), 5000); m.src = url; }); URL.revokeObjectURL(url);
+    if (isFinite(secs) && secs > 2400) { S.busy = false; return toast('الملف أطول من 40 دقيقة. قسّمه إلى ملفات أقصر.', 6000); }
+    const blob = new Blob([await f.arrayBuffer()], { type: f.type || 'audio/mpeg' }), x = await decode(blob);
+    if (x.length < 4410) throw new Error('short');
+    const id = uid(); await Store.put('blobs', id, blob);
+    const o = { id, blob: id, name: f.name, base: f.name.replace(/\.[^.]+$/, ''), up: true, dur: x.length / 44100, size: f.size, at: Date.now() };
+    p.outputs.unshift(o); await save(p); S.busy = false; $('#toast').classList.remove('on');
+    if (S.p === p) { openRevoice(o, p); S.re.pcm = null; }
+  } catch (e) { S.busy = false; toast(e.name === 'QuotaExceededError' ? 'مساحة التخزين ممتلئة. احذف ملفات قديمة ثم أعد المحاولة.' : 'تعذر قراءة هذا الملف. استخدم ملفًا بصيغة MP3 أو WAV أو M4A.', 6000); }
+}
 const rootOf = (p, o) => p.outputs.find(x => x.id === o.root) || o;
 const foldVoices = () => { Object.keys(S).filter(k => /^vg/.test(k)).forEach(k => S[k] = false); S.vgF = !!S.set.favs.length; S.reAdj = false; };
 async function openRevoice(o, p) {
@@ -289,7 +305,7 @@ function renderRevoice() {
   urls.forEach(URL.revokeObjectURL); urls = [];
   view.innerHTML = `<div class="re">${m ? `<section class="sheet">${savedBox()}${outRow(m)}<div class="after"><button data-act="home">الصفحة الرئيسية</button></div></section>` : ''}
   <section class="sheet"><h2>تغيير صوت الملف</h2><div><b class="fn">${nameHtml(o.name)}</b><div class="small dim num">${mmss(o.dur)}</div></div><audio controls preload="metadata" data-k="${o.blob}"></audio>
-  ${rootOf(p, o) !== o ? '<p class="small dim">هذا الملف غُيّر صوته من قبل. سيُطبّق الصوت الجديد على الملف الأصلي للحفاظ على الجودة.</p>' : '<p class="small dim">يُنشأ ملف جديد، ويبقى هذا الملف كما هو.</p>'}</section>
+  ${rootOf(p, o) !== o ? '<p class="small dim">هذا الملف غُيّر صوته من قبل. يُطبّق الصوت الجديد على الملف الأصلي للحفاظ على الجودة.</p>' : '<p class="small dim">يُنشأ ملف جديد، ويبقى هذا الملف كما هو.</p>'}</section>
   <section class="sheet"><div><h2>اضغط الصوت المطلوب</h2><p class="small dim">يتغير الملف ويُحفظ مباشرة${S.dir ? ` في «${esc(S.dir.name)}»` : canPickDir() && !S.set.dirFail ? ' في مجلدك المفضل' : ' في مجلد التنزيلات'}. للمعاينة أولًا اضغط السهم.</p></div>${voiceList(v, true)}<div class="vgroup">${fold('reAdj', 'ضبط دقيق قبل التغيير', adjText(S.re.voice.adj) ? 'معدّل' : '', sliders(S.re.voice.adj))}</div></section></div>`;
   loadAudios();
 }
@@ -325,8 +341,8 @@ async function applyVoice(b) {
   if (S.busy) return; S.re.voice.id = b.dataset.id;
   const p = S.p, re = S.re, src = p.outputs.find(o => o.id === re.id);
   if (S.busy || !src || !re.voice.id || !await readyDir() || S.busy) return;
-  const root = rootOf(p, src), when = new Date(), ext = root.name.split('.').pop(), part = root.part || (root.name.match(/_(فقرة-\d+)_/) || [])[1] || '';
-  const name = nameParts(p, part, clean(voiceOf(re.voice.id).name), adjText(re.voice.adj), when, ext);
+  const root = rootOf(p, src), when = new Date(), ext = root.up ? p.opts.format : /\.wav$/i.test(root.name) ? 'wav' : 'mp3', part = root.up ? '' : root.part || (root.name.match(/_(فقرة-\d+)_/) || [])[1] || '';
+  const name = nameParts(root.base ? { name: root.base } : p, part, clean(voiceOf(re.voice.id).name), adjText(re.voice.adj), when, ext);
   stopPlay(); S.busy = true; let stop = false, o = null;
   const inDir = await dirReady();
   dialog(`<h2>جارٍ تغيير الصوت</h2><dl class="info"><dt>اسم الملف الجديد</dt><dd>${nameHtml(name)}</dd><dt>مجلد الحفظ</dt><dd><b>${inDir ? esc(S.dir.name) : inClaude ? 'على جهازك' : 'التنزيلات'}</b></dd></dl><progress id="pg" max="1" value="0"></progress><div class="row"><button type="button" data-v="stop">إيقاف</button></div>`).then(() => { if (S.busy) { stop = true; Engine.kill(); } });
@@ -339,7 +355,7 @@ async function applyVoice(b) {
       const g = $('#pg'); if (g) g.value = b / x.length;
     }
     const f = await Engine.call('finish'), id = uid(); if (stop) throw new Error('cancel');
-    await Store.put('blobs', id, f.blob); o = { id, blob: id, name, dur: f.dur, size: f.blob.size, at: Date.now(), root: root.id, part, seps };
+    await Store.put('blobs', id, f.blob); o = { id, blob: id, name, dur: f.dur, size: f.blob.size, at: Date.now(), root: root.id, part, seps, ...(root.base && { base: root.base }) };
     p.outputs.unshift(o); await save(p); re.made = id; S.saved = null; S.busy = false; dlg.close(); render(); scrollTo(0, 0);
   } catch (e) {
     S.busy = false; if (dlg.open) dlg.close(); render();
@@ -644,7 +660,7 @@ const act = {
   voice: b => { S.p.voice.id = b.dataset.id; save(); stopPlay(); render(); if (S.p.paras.some(takeOf)) tryVoice(); },
   fav: b => { const f = S.set.favs, id = b.dataset.id; S.set.favs = f.includes(id) ? f.filter(x => x !== id) : [...f, id]; if (!f.length) S.vgF = true; saveSet(); const y = b.getBoundingClientRect().top, g = b.closest('.vgroup').querySelector('.fold').dataset.k; render(); const n = $$(`.star[data-id="${id}"]`).find(s => s.closest('.vgroup').querySelector('.fold').dataset.k === g); if (n) { scrollBy(0, n.getBoundingClientRect().top - y); n.focus({ preventScroll: true }); } },
   revoice: async b => { const p = b.dataset.p ? await Store.get('projects', b.dataset.p) : S.p, o = p?.outputs.find(x => x.id === b.dataset.id); if (o) openRevoice(o, p); },
-  applyVoice, preVoice: b => { S.re.voice.id = b.dataset.id; tryRe(); },
+  applyVoice, upload: () => $('#fileAudio').click(), preVoice: b => { S.re.voice.id = b.dataset.id; tryRe(); },
   tryVoice, resetAdj: () => { V().adj = { ...ADJ }; save(); render(); },
   rvPlay: b => { const q = S.p.paras[+b.dataset.i]; play('rv' + b.dataset.i, () => rendered(q, paraVoice(q), { trim: S.p.opts.trim, level: S.p.opts.level })); },
   sep: b => { if (b.dataset.k === 'custom') return $('#fileSep').click(); S.p.sep.type = S.set.sep = b.dataset.k; saveSet(); save(); render(); },
@@ -657,7 +673,7 @@ const act = {
   build, saveOut: b => saveOut(S.p.outputs.find(o => o.id === b.dataset.id)), share: b => share(S.p.outputs.find(o => o.id === b.dataset.id)),
   delOut: async b => {
     const p = b.dataset.p ? await Store.get('projects', b.dataset.p) : S.p, o = p?.outputs.find(x => x.id === b.dataset.id); if (!o) return;
-    if (!await ask('حذف الملف الصوتي؟', `سيُحذف «${o.name}» من التطبيق. ${o.saved ? 'النسخة المحفوظة على جهازك تبقى كما هي.' : 'لم تُحفظ منه نسخة على جهازك.'} تسجيلات الفقرات لا تتأثر.`, 'حذف', true)) return;
+    if (!await ask('حذف الملف الصوتي؟', `سيُحذف «${o.name}» من التطبيق. ${o.saved || o.up ? 'النسخة الموجودة على جهازك تبقى كما هي.' : 'لم تُحفظ منه نسخة على جهازك.'} تسجيلات الفقرات لا تتأثر.`, 'حذف', true)) return;
     p.outputs = p.outputs.filter(x => x !== o); S.saved = null; S.openFiles = p.id; await save(p); await dropBlobs([o.blob]); render(); toast('حُذف الملف.');
   }
 };
@@ -677,6 +693,7 @@ view.addEventListener('change', e => {
   save(); if (/^(pv|x(Split|Format))$/.test(t.id)) render();
 });
 $('#fileText').onchange = e => { loadFile(e.target.files[0]); e.target.value = ''; };
+$('#fileAudio').onchange = e => { const f = e.target.files[0]; e.target.value = ''; uploadAudio(f); };
 $('#fileSep').onchange = async e => {
   const f = e.target.files[0], p = S.p; e.target.value = ''; if (!f || !p) return;
   try { const x = await decode(f); if (x.length > 60 * 44100) return toast('اختر فاصلًا أقصر من دقيقة.'); } catch { return toast('تعذر قراءة هذا الملف الصوتي.'); }
