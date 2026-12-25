@@ -99,8 +99,11 @@ label.c{display:flex;gap:10px;align-items:center;min-height:44px;font-size:15px}
 .vgroup{border-top:1px solid var(--line)}.vgroups .vgroup:first-child{border:0}.vgroup>div{padding-bottom:12px}
 .vcard{position:relative;display:grid}.vcard .voice{padding-inline-end:50px}.star{position:absolute;top:4px;inset-inline-end:4px;width:44px;min-height:44px;padding:9px;background:none;color:var(--dim)}.star svg{display:block;width:26px;height:26px;fill:none}.star[aria-pressed=true]{color:#b98300}.star[aria-pressed=true] svg{fill:var(--lamp)}.voice[aria-pressed=true]+.star{color:var(--lamp)}
 .files{flex-basis:100%}.files summary{cursor:pointer;padding:10px 0;font-size:15px;color:var(--main);font-weight:500}.files summary span{color:var(--dim)}
-.file{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}.file button{padding:6px 12px;font-size:14px}.fn{overflow-wrap:anywhere;font-size:15px;font-weight:500}.fn bdi{white-space:nowrap}
-.re{display:grid;gap:12px;max-width:820px;margin:auto}.bar2{position:sticky;bottom:0;display:grid;grid-template-columns:auto 1fr;gap:8px;background:var(--deep);border-radius:14px 14px 0 0;padding:10px}.bar2 button{min-height:52px}.bar2 .main{background:var(--lamp);color:#2a2000}.outacts .wide{grid-column:1/-1}
+.file{display:grid;grid-template-columns:1fr auto auto;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}.file button{padding:6px 12px;font-size:14px}.fn{overflow-wrap:anywhere;font-size:15px;font-weight:500}.fn bdi{white-space:nowrap}
+.re{display:grid;gap:12px;max-width:820px;margin:auto}.vcard.now .voice{padding-inline-end:96px}.vcard.now .voice[aria-pressed=true]{background:var(--soft);color:var(--ink);border-color:var(--main)}.vcard.now .voice[aria-pressed=true] small{color:var(--dim)}.vcard.now .voice[aria-pressed=true]+.hear+.star:not([aria-pressed=true]){color:var(--dim)}
+.hear{position:absolute;top:8px;inset-inline-end:50px;width:44px;min-height:44px;padding:0;display:grid;place-items:center;border-radius:50%;background:var(--main);color:var(--onmain)}.hear svg{width:22px;height:22px}.vcard.now .star{top:8px}.re .vgrid{grid-template-columns:repeat(auto-fill,minmax(240px,1fr))}
+.setup{display:grid;gap:8px;padding:16px 20px}.file .bad{border:1px solid var(--line)}
+.outacts .wide{grid-column:1/-1}
 .okbox{background:light-dark(#dcf1e6,#123d30);color:light-dark(#07543a,#b6f0d6);border-radius:12px;padding:12px 14px;display:grid;grid-template-columns:28px 1fr;gap:0 10px;align-items:center;margin:10px 0 14px}.okbox svg{width:28px;height:28px}.okbox span{grid-column:2;font-size:14px;overflow-wrap:anywhere}
 .oktxt{color:var(--ok)}.after{border-top:1px solid var(--line);padding-top:14px;display:grid;gap:8px}
 .tip{background:light-dark(#fff3cf,#3a3010);color:light-dark(#4a3700,#ffe59a);border-radius:12px;padding:10px 14px 6px;font-size:14px;margin-bottom:8px}.tip .row{margin-top:4px}.tip button{min-height:40px;padding:4px 16px;font-size:14px}.tip .link{color:inherit}
@@ -122,7 +125,7 @@ dialog::backdrop{background:#021a1ecc}dialog form{display:grid;gap:16px}dialog o
  #toast{bottom:auto;top:12px}header nav button{white-space:nowrap;font-size:14px!important}.side .facts{display:flex;gap:4px 14px;flex-wrap:wrap}main{padding-top:12px;padding-bottom:0}.studio{gap:12px}.meta{font-size:14px}.takes{margin-bottom:6px}.rec{margin-top:8px}.dock{padding:8px 12px 10px}.take{margin-bottom:6px}.wave{height:36px}
  .stage{min-height:calc(100vh - 270px);min-height:calc(100dvh - 270px)}.stage .lampbox{height:104px;width:70px}.stage .lampbox::before{top:68px}
  .ctl{gap:6px}.ctl button{padding:6px 16px}.clock{min-width:58px;font-size:18px}
- .file{grid-template-columns:1fr}.rv{grid-template-columns:28px minmax(0,1fr)}.rv .row{grid-column:2}
+ .file{grid-template-columns:1fr auto}.file>div:first-child:not(.fn){grid-column:1/-1}.rv{grid-template-columns:28px minmax(0,1fr)}.rv .row{grid-column:2}
 
  /* القراءة على الهاتف: النص أقرب ما يكون لأعلى الشاشة */
  .reading header{flex-wrap:nowrap;padding:4px 10px;gap:6px}.reading .wm,.reading .acts{display:none}.reading header nav{order:0;width:auto;flex:1}.reading header nav{gap:2px}.reading header nav button{flex:auto;padding:4px 5px;font-size:clamp(11.5px,3.45vw,14px)!important}
