@@ -2,21 +2,21 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<title>استوديو مشكاة</title>
+<title>ستوديو مشكاة</title>
 <meta name="claude:search" content="Arabic right-to-left voice recording studio. A person loads a text file, reads it paragraph by paragraph from a lamp-lit arch, records and re-records each paragraph, picks a voice from a local voice changer, then joins everything into one MP3 or WAV with optional separators. Turquoise ground, white arch, yellow lamp. Also: teleprompter, audiobook recorder, narration tool, مسجل نصوص, مغير صوت.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#0b5f6b">
 <meta name="description" content="تسجيل النصوص فقرة فقرة بأصوات متنوعة">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" href="icons/icon-192.png">
-<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="icon" href="icons/icon-192.png?v=2">
+<link rel="apple-touch-icon" href="icons/icon-maskable-512.png">
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
 <header id="top">
   <button id="home" class="brand" title="كل الملفات">
     <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M4 30V15C4 7 10 5 16 1c6 4 12 6 12 14v15z" fill="#fff"/><path d="M16 5v6" stroke="#0b5f6b" stroke-width="1.6"/><path d="M12 11h8l-2 4c3 1.500 4 4 3 7-.8 2.500-3 4-5 4s-4.200-1.500-5-4c-1-3 0-5.500 3-7z" fill="#f7c531"/></svg>
-    <span>مشكاة</span>
+    <span class="wm">ستوديو مشكاة<small aria-hidden="true">Studio <svg viewBox="0 0 24 24"><rect x="8" y="2" width="8" height="13" rx="4" fill="currentColor"/><path d="M4.500 11a7.500 7.500 0 0 0 15 0M12 18.500V22M8 22h8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></small></span>
   </button>
   <nav id="tabs" hidden>
     <button data-tab="record">التسجيل</button>
@@ -24,8 +24,8 @@
     <button data-tab="export">المراجعة والتجميع</button>
   </nav>
   <div class="acts">
-    <button id="settings" class="ghost">الإعدادات</button>
-    <button id="account" class="ghost">الدخول بحساب Google</button>
+    <button id="settings" class="ghost ic" title="الإعدادات" aria-label="الإعدادات"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="3"/><circle cx="8" cy="17" r="3"/></svg></button>
+    <button id="account" class="ghost ic" title="الدخول بحساب Google" aria-label="الدخول بحساب Google"></button>
   </div>
 </header>
 <main id="view"></main>

@@ -1,4 +1,4 @@
-/* استوديو مشكاة: منطق الواجهة. كل النصوص والتسجيلات تبقى على جهاز المستخدم. */
+/* ستوديو مشكاة: منطق الواجهة. كل النصوص والتسجيلات تبقى على جهاز المستخدم. */
 'use strict';
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -8,7 +8,7 @@ const inClaude = !!(window.claude && window.claude.use), view = $('#view'), dlg 
 const ADJ = { pitch: 0, formant: 0, speed: 1, bass: 0, treble: 0, reverb: 0 };
 const SEPS = [['none', 'بلا فاصل'], ['silence', 'صمت'], ['bell', 'جرس'], ['tone', 'نغمة قصيرة'], ['gong', 'رنين عميق'], ['knock', 'طرقتان'], ['custom', 'ملف صوتي من عندي']];
 
-const S = { user: null, set: { size: 28, noise: true, countdown: false, mic: '', clientId: '', gap: null, sep: 'silence' }, tools: false, p: null, i: 0, tab: 'record', rec: null, playing: null, busy: false, dir: null, dl: null };
+const S = { user: null, set: { size: 28, noise: true, countdown: false, mic: '', clientId: '', gap: null, sep: 'silence' }, tools: false, filesOpen: false, rvOpen: false, saved: null, recOk: null, p: null, i: 0, tab: 'record', rec: null, playing: null, busy: false, dir: null, dl: null };
 
 /* ---------- أدوات عامة ---------- */
 let toastT;
@@ -157,11 +157,18 @@ async function loadFile(f) {
   if (f.size > 5e6) return toast('الملف أكبر من 5 ميغابايت. قسّمه إلى ملفات أصغر.');
   importDialog(f.name.replace(/\.[^.]+$/, ''), await readText(f));
 }
-function openProject(p) { stopPlay(); S.p = p; S.i = Math.min(p.at || 0, p.paras.length - 1); S.tab = 'record'; render(); }
+function openProject(p) { stopPlay(); S.p = p; S.saved = null; S.rvOpen = false; S.i = Math.min(p.at || 0, p.paras.length - 1); S.tab = 'record'; render(); }
 
 /* ---------- العرض ---------- */
 const LAMP = `<div class="lampbox" aria-hidden="true"><svg viewBox="0 0 118 176"><path d="M59 0v44M59 44 34 84M59 44l25 40" stroke="var(--dim)" stroke-width="2" fill="none"/><circle cx="59" cy="44" r="4" fill="var(--dim)"/><path d="M34 82h50l-9 22c14 7 20 20 16 34-4 13-17 20-32 20s-28-7-32-20c-4-14 2-27 16-34z" fill="var(--lamp)"/><path d="M59 82h25l-9 22c14 7 20 20 16 34-4 13-17 20-32 20z" fill="#dca51c" opacity=".55"/><path d="M34 82h50l-3 8H37z" fill="var(--main)"/><path d="M29 124h60" stroke="var(--main)" stroke-width="7"/><path d="M59 110c7 8 9 13 9 18a9 9 0 0 1-18 0c0-5 2-10 9-18z" fill="#fff8dc"/><path d="M46 158h26l4 9H42z" fill="var(--main)"/></svg></div>`;
-const I = { mic: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>', stop: '<svg viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2.500" fill="currentColor"/></svg>' };
+const I = { mic: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>', stop: '<svg viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2.500" fill="currentColor"/></svg>',
+  user: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4.200"/><path d="M3.800 21c.8-4.500 4-6.500 8.200-6.500s7.400 2 8.200 6.500"/></svg>',
+  chev: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>',
+  ok: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#0b7a53"/><path d="m7 12.500 3.500 3.500L17 9" fill="none" stroke="#fff" stroke-width="2.400" stroke-linecap="round" stroke-linejoin="round"/></svg>' };
+// قائمة تبدأ مدمجة وتُفرد بالضغط على عنوانها. حالتها محفوظة في S[key]
+const fold = (key, title, info, body) => `<h2><button class="fold" data-act="fold" data-k="${key}" aria-expanded="${S[key]}">${title}<span class="num">${info}</span>${I.chev}</button></h2><div ${S[key] ? '' : 'hidden'}>${body}</div>`;
+const countFiles = n => n === 1 ? 'ملف واحد' : n === 2 ? 'ملفان' : n <= 10 ? `${n} ملفات` : `${n} ملفًا`;
+const clock = t => new Date(t).toLocaleTimeString('ar-EG-u-nu-latn', { hour: 'numeric', minute: '2-digit' });
 
 function render() {
   document.body.classList.toggle('reading', !!S.p && S.tab === 'record');
@@ -169,7 +176,9 @@ function render() {
   $('#tabs').hidden = !S.p;
   $$('#tabs button').forEach(b => { b.toggleAttribute('aria-current', b.dataset.tab === S.tab); if (b.dataset.tab === S.tab) b.setAttribute('aria-current', 'page'); });
   const a = $('#account');
-  a.innerHTML = S.user ? `${/^https:/.test(S.user.picture || '') ? `<img src="${esc(S.user.picture)}" alt="" referrerpolicy="no-referrer">` : ''}${esc(S.user.name || S.user.email)}` : 'الدخول بحساب Google';
+  const who = S.user ? `حسابك: ${S.user.name || S.user.email}` : 'الدخول بحساب Google';
+  a.innerHTML = /^https:/.test(S.user?.picture || '') ? `<img src="${esc(S.user.picture)}" alt="" referrerpolicy="no-referrer">` : I.user;
+  a.title = who; a.setAttribute('aria-label', who); a.classList.toggle('in', !!S.user);
   if (CFG.requireLogin && !S.user) { $('#tabs').hidden = true; view.innerHTML = `<section class="arch drop" style="max-width:520px;margin:auto;padding-bottom:40px">${LAMP}<h2>سجّل الدخول للبدء</h2><p class="dim">يحتاج هذا الاستوديو إلى حساب Google.</p><button class="main" data-act="login">الدخول بحساب Google</button></section>`; return; }
   if (!S.p) return renderHome();
   ({ record: renderRecord, voice: renderVoice, export: renderExport })[S.tab]();
@@ -179,8 +188,8 @@ async function renderHome() {
   const ps = (await Store.all('projects').catch(() => [])).filter(p => p.owner === owner()).sort((a, b) => b.updated - a.updated);
   if (S.p) return;
   view.innerHTML = `<div class="start"><div><h1>اقرأ النص وسجّله فقرة فقرة</h1><p class="lead">حمّل ملفًا نصيًا، وسجّل كل فقرة على حدة، وأعد ما لا يعجبك، ثم اختر الصوت واجمع الكل في ملف واحد. تسجيلاتك تبقى على جهازك.</p></div>
-  <section class="arch drop" id="drop">${LAMP}<h2>ابدأ بملف نصي</h2><p class="dim">اسحب ملف ‎.txt إلى هنا أو اختره من جهازك</p><button class="lamp" data-act="pick">اختيار ملف</button><button class="link" data-act="paste">أو الصق النص مباشرة</button></section></div>
-  ${ps.length ? `<section class="list"><h2>ملفاتي</h2>${ps.map(p => { const d = p.paras.filter(takeOf).length, n = p.paras.length; return `<div class="item"><button class="open" data-act="open" data-id="${p.id}"><b>${esc(p.name)}</b><span class="small dim">سُجّل ${d} من ${n}، آخر تعديل ${new Date(p.updated).toLocaleDateString('ar-EG-u-nu-latn', { day: 'numeric', month: 'long', year: 'numeric' })}</span></button><span class="bar"><i style="width:${d / n * 100}%"></i></span><button class="bad" data-act="delProject" data-id="${p.id}">حذف</button></div>`; }).join('')}</section>` : ''}${inClaude ? '' : '<p style="margin-top:28px"><a href="privacy.html" style="color:var(--onsoft)">سياسة الخصوصية</a></p>'}`;
+  <section class="arch drop" id="drop">${LAMP}<h2>ابدأ بملف نصي</h2><p class="dim">${matchMedia('(pointer:coarse)').matches ? 'اختر ملف ‎.txt من جهازك' : 'اسحب ملف ‎.txt إلى هنا أو اختره من جهازك'}</p><button class="lamp" data-act="pick">اختيار ملف</button><button class="link" data-act="paste">أو الصق النص مباشرة</button></section></div>
+  ${ps.length ? `<section class="list">${fold('filesOpen', 'ملفاتي', countFiles(ps.length), ps.map(p => { const d = p.paras.filter(takeOf).length, n = p.paras.length; return `<div class="item"><button class="open" data-act="open" data-id="${p.id}"><b>${esc(p.name)}</b><span class="small dim">سُجّل ${d} من ${n}، آخر تعديل ${new Date(p.updated).toLocaleDateString('ar-EG-u-nu-latn', { day: 'numeric', month: 'long', year: 'numeric' })}</span></button><span class="bar"><i style="width:${d / n * 100}%"></i></span><button class="bad" data-act="delProject" data-id="${p.id}">حذف</button></div>`; }).join(''))}</section>` : ''}${inClaude ? '' : '<p style="margin-top:28px"><a href="privacy.html" style="color:var(--onsoft)">سياسة الخصوصية</a></p>'}`;
 }
 
 const wavePath = pk => { let d = ''; const n = pk.length; pk.forEach((v, i) => { const h = Math.max(2, v * 92); d += `M${n - 1 - i} ${50 - h / 2}h.62v${h}h-.62z`; }); return `<svg class="wave" data-act="seek" viewBox="0 0 ${n} 100" preserveAspectRatio="none" role="img" aria-label="موجة التسجيل"><path d="${d}"/><rect id="ph" x="${n}" y="0" width="1" height="100" fill="var(--rec)"/></svg>`; };
@@ -204,7 +213,7 @@ function renderRecord() {
 function dock(q, t, r) {
   if (r) return `<div class="ctl"><button data-act="cancelRec" ${r.state === 'saving' ? 'disabled' : ''}>إلغاء</button><button class="rec" data-act="rec" aria-label="إيقاف وحفظ" ${r.state !== 'on' ? 'disabled' : ''}>${I.stop}</button><button data-act="pauseRec" ${r.state !== 'on' ? 'disabled' : ''}>${r.paused ? 'متابعة' : 'إيقاف مؤقت'}</button><span class="clock num" id="clock">${mmss(r.ms / 1000)}</span></div><p class="hint" id="recHint" style="display:block">${{ wait: 'جارٍ تشغيل الميكروفون', count: 'استعد', saving: 'جارٍ حفظ التسجيل' }[r.state] || (r.paused ? 'التسجيل متوقف مؤقتًا' : 'يسجّل الآن. اضغط المربع عند الانتهاء.')}</p>`;
   const v = voiceOf(q.voice || S.p.voice.id), plain = v.id === 'orig' && (q.voice || !adjText(S.p.voice.adj));
-  return `${t ? `<div class="take"><button class="main" data-act="play">${S.playing ? 'إيقاف' : 'استماع'}</button>${wavePath(t.peaks)}<span class="num small">${mmss(t.dur)}</span></div>` : ''}
+  return `${S.recOk === q.id ? `<div class="pill" role="status">${I.ok}<b>حُفظ تسجيل الفقرة ${S.i + 1}</b></div>` : ''}${t ? `<div class="take"><button class="main" data-act="play">${S.playing ? 'إيقاف' : 'استماع'}</button>${wavePath(t.peaks)}<span class="num small">${mmss(t.dur)}</span></div>` : ''}
   <div class="ctl"><button data-act="prev" ${S.i ? '' : 'disabled'}>السابقة</button><button class="rec" data-act="rec" aria-label="${t ? 'إعادة تسجيل الفقرة' : 'تسجيل الفقرة'}">${I.mic}</button><button data-act="next" ${S.i < S.p.paras.length - 1 ? '' : 'disabled'} class="${t ? 'lamp' : ''}">التالية</button>${t && !plain ? `<button data-act="playV">بصوت ${esc(v.name)}</button>` : ''}</div>
   ${q.takes.length ? `<div class="takes"><span class="dim">المحاولات</span>${q.takes.map((k, i) => `<button data-act="take" data-id="${k.id}" aria-pressed="${k.id === q.active}">${i + 1}، ${mmss(k.dur)}</button>`).join('')}<button class="bad" data-act="delTake">حذف المحاولة المختارة</button></div>` : ''}
   <p class="hint">${t ? 'لإعادة التسجيل اضغط الميكروفون، وتبقى المحاولة السابقة محفوظة.' : 'اضغط الميكروفون واقرأ الفقرة.'}</p>`;
@@ -228,8 +237,7 @@ let urls = [];
 async function renderExport() {
   const p = S.p, rec = p.paras.filter(takeOf), secs = rec.reduce((s, q) => s + takeOf(q).dur, 0), canDir = canPickDir();
   urls.forEach(URL.revokeObjectURL); urls = [];
-  view.innerHTML = `<div class="two"><section class="sheet"><div><h2>مراجعة الفقرات</h2><p class="dim num">سُجّل ${rec.length} من ${p.paras.length}، ومجموع التسجيل ${mmss(secs)}</p></div>
-  <div>${p.paras.map((q, i) => { const t = takeOf(q); return `<div class="rv"><span class="dot ${t ? 'done' : ''}">${i + 1}</span><div><div class="t">${esc(q.text.slice(0, 120))}</div><div class="small dim num">${t ? `${mmss(t.dur)}، ${esc(voiceOf(q.voice || p.voice.id).name)}` : 'لم تُسجّل بعد'}</div></div><div class="row">${t ? `<button data-act="rvPlay" data-i="${i}">${S.playing === 'rv' + i ? 'إيقاف' : 'استماع'}</button>` : ''}<button data-act="go" data-i="${i}">${t ? 'إعادة التسجيل' : 'تسجيل'}</button></div></div>`; }).join('')}</div></section>
+  view.innerHTML = `<div class="two"><section class="sheet">${fold('rvOpen', 'الفقرات', `سُجّل ${rec.length} من ${p.paras.length}، المدة ${mmss(secs)}`, p.paras.map((q, i) => { const t = takeOf(q); return `<div class="rv"><span class="dot ${t ? 'done' : ''}">${i + 1}</span><div><div class="t">${esc(q.text.slice(0, 120))}</div><div class="small dim num">${t ? `${mmss(t.dur)}، ${esc(voiceOf(q.voice || p.voice.id).name)}` : 'لم تُسجّل بعد'}</div></div><div class="row">${t ? `<button data-act="rvPlay" data-i="${i}">${S.playing === 'rv' + i ? 'إيقاف' : 'استماع'}</button>` : ''}<button data-act="go" data-i="${i}">${t ? 'إعادة التسجيل' : 'تسجيل'}</button></div></div>`; }).join(''))}</section>
   <section class="sheet stick"><h2>التجميع</h2>
   <label class="f">الناتج<select id="xSplit"><option value="">ملف واحد لكل الفقرات</option><option value="1" ${p.opts.split ? 'selected' : ''}>ملف مستقل لكل فقرة</option></select></label>
   <div id="sepBox" ${p.opts.split ? 'hidden' : ''}><div style="font-size:15px;margin-bottom:6px">الفاصل بين الفقرات</div><div class="seps">${SEPS.map(([k, n]) => `<button data-act="sep" data-k="${k}" aria-pressed="${p.sep.type === k}">${n}</button>`).join('')}</div>
@@ -239,7 +247,7 @@ async function renderExport() {
   <div class="f"><span style="font-size:15px">اسم الملف</span><div class="fname">${nameHtml(outName(rec.length ? rec : p.paras, p.opts.split ? 'فقرة-01' : ''))}</div></div>
   ${canDir ? `<div class="row"><span class="grow small">${S.dir ? `يُحفظ في المجلد: <b>${esc(S.dir.name)}</b>` : 'لم تحدد مجلدًا للحفظ بعد'}</span><button data-act="dir">${S.dir ? 'تغيير المجلد' : 'اختيار مجلد الحفظ'}</button>${S.dir ? '<button class="bad" data-act="noDir">إلغاء</button>' : ''}</div>` : inClaude ? '' : '<p class="small dim">هذا المتصفح لا يسمح للمواقع باختيار مجلد، فيُحفظ الملف في مجلد التنزيلات. اختيار المجلد متاح في Chrome وEdge على الحاسب.</p>'}
   <button class="main" data-act="build" ${rec.length ? '' : 'disabled'}>إنشاء الملف الصوتي</button>
-  <div id="outs">${p.outputs.length ? '<h2>الملفات الناتجة</h2>' : ''}${p.outputs.map(o => `<div class="out"><b>${nameHtml(o.name)}</b><span class="small dim num">${mmss(o.dur)}، ${(o.size / 1048576).toFixed(1)} م.ب</span><audio controls preload="metadata" data-k="${o.blob}"></audio><div class="row"><button class="main" data-act="saveOut" data-id="${o.id}">حفظ</button>${inClaude ? '' : `<button class="lamp" data-act="share" data-id="${o.id}">مشاركة</button>`}<button class="bad" data-act="delOut" data-id="${o.id}">حذف</button></div></div>`).join('')}</div></section></div>`;
+  <div id="outs">${p.outputs.length ? '<h2>الملفات الناتجة</h2>' : ''}${S.saved ? `<div class="okbox" id="saved" role="status">${I.ok}<b>${S.saved.title}</b><span>${esc(S.saved.where)}، الساعة ${clock(S.saved.at)}</span></div>` : ''}${p.outputs.map(o => `<div class="out"><b>${nameHtml(o.name)}</b><span class="small dim num">${mmss(o.dur)}، ${(o.size / 1048576).toFixed(1)} م.ب</span>${o.saved ? `<span class="small oktxt">${esc(o.saved.where)}، ${clock(o.saved.at)}</span>` : ''}<audio controls preload="metadata" data-k="${o.blob}"></audio><div class="row"><button class="${o.saved ? '' : 'main'}" data-act="saveOut" data-id="${o.id}">${o.saved ? 'حفظ مرة أخرى' : 'حفظ'}</button>${inClaude ? '' : `<button class="lamp" data-act="share" data-id="${o.id}">مشاركة</button>`}<button class="bad" data-act="delOut" data-id="${o.id}">حذف</button></div></div>`).join('')}${p.outputs.some(o => o.saved) ? '<div class="after"><button class="main" data-act="pick">فتح ملف نص جديد</button><button data-act="home">الصفحة الرئيسية</button></div>' : ''}</div></section></div>`;
   for (const a of $$('audio[data-k]')) { const b = await Store.get('blobs', a.dataset.k); if (b && a.isConnected) { const u = URL.createObjectURL(b); urls.push(u); a.src = u; } }
 }
 
@@ -279,7 +287,7 @@ function tryVoice() {
 async function startRec() {
   if (S.rec) return;
   if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) return toast(isSecureContext ? 'هذا المتصفح لا يدعم التسجيل. استخدم إصدارًا حديثًا من Chrome أو Safari.' : 'الميكروفون يعمل فقط عبر رابط آمن يبدأ بـ https.', 7000);
-  stopPlay();
+  stopPlay(); S.recOk = null;
   const r = S.rec = { state: 'wait', ms: 0, paused: false, q: S.p.paras[S.i], p: S.p, chunks: [] }; render(); if (innerWidth <= 860) scrollTo(0, 0);
   const AC = window.AudioContext || window.webkitAudioContext; r.ac = new AC(); r.ac.resume?.();
   try {
@@ -320,6 +328,7 @@ async function startRec() {
 function stopRec() { const r = S.rec; if (!r || r.state !== 'on') return; r.state = 'saving'; render(); if (r.mr.state !== 'inactive') r.mr.stop(); }
 function cancelRec() { const r = S.rec; if (!r) return; r.cancel = true; if (r.mr && r.mr.state !== 'inactive') r.mr.stop(); else endRec(r); }
 function endRec(r) { r.stream?.getTracks().forEach(t => { t.onended = null; t.stop(); }); r.ac?.close().catch(() => { }); r.lock?.release().catch(() => { }); if (S.rec === r) S.rec = null; render(); }
+let okT;
 async function finishRec(r) {
   try {
     const blob = new Blob(r.chunks, { type: r.mr.mimeType });
@@ -328,6 +337,7 @@ async function finishRec(r) {
     const id = uid(); await Store.put('blobs', id, blob);
     r.q.takes.push({ id, blob: id, dur: a.dur, peaks: a.peaks, f0: a.f0, peak: a.peak, at: Date.now() }); r.q.active = id;
     await save(r.p);
+    S.recOk = r.q.id; clearTimeout(okT); okT = setTimeout(() => { S.recOk = null; $('.pill')?.remove(); }, 5000);
     if (a.peak < 0.012) toast('التسجيل شبه صامت. تأكد من الميكروفون ثم أعد المحاولة.', 7000);
     else if (a.peak > 0.995) toast('الصوت أعلى من اللازم وقد يظهر فيه تشويش. ابتعد قليلًا عن الميكروفون.', 6000);
   } catch (e) { toast(e.message === 'short' ? 'التسجيل قصير جدًا ولم يُحفظ.' : 'تعذر حفظ التسجيل: ' + (e.name === 'QuotaExceededError' ? 'مساحة التخزين ممتلئة.' : 'أعد المحاولة.'), 7000); }
@@ -376,7 +386,7 @@ async function build() {
     }
     if (!p.opts.split) await add(await Engine.call('finish'), outName(list, '', when));
     if (stop) throw new Error('cancel');
-    p.outputs.unshift(...made); await save(p);
+    S.saved = null; p.outputs.unshift(...made); await save(p);
     S.busy = false; dlg.close(); render();
     done = true;
   } catch (e) {
@@ -386,23 +396,30 @@ async function build() {
   if (!done) return;
   // الحفظ خطوة مستقلة: فشلها لا يحذف الملف الناتج من التطبيق
   try {
-    if (S.dir && await S.dir.queryPermission({ mode: 'readwrite' }) === 'granted') { for (const m of made) await writeDir(m); return toast(`حُفظ في المجلد «${S.dir.name}».`); }
+    if (S.dir && await S.dir.queryPermission({ mode: 'readwrite' }) === 'granted') { for (const m of made) await writeDir(m); return markSaved(p, made, `في المجلد «${S.dir.name}»`); }
   } catch { return toast('الملف جاهز، لكن تعذر حفظه في المجلد. ربما نُقل أو حُذف، فاختر مجلدًا آخر ثم اضغط «حفظ».', 7000); }
-  toast('الملف جاهز. استمع إليه ثم احفظه أو شاركه.');
+  toast('الملف جاهز. استمع إليه ثم احفظه أو شاركه.'); $('#outs')?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+}
+// إفادة الحفظ: تبقى مكتوبة مع الملف، وتظهر بارزة فور الحفظ
+async function markSaved(p, outs, where, title = outs.length > 1 ? `حُفظت الملفات الصوتية (${outs.length})` : 'حُفظ الملف الصوتي') {
+  const at = Date.now(); outs.forEach(o => o.saved = { where, at }); await save(p);
+  if (S.p !== p || S.tab !== 'export') return toast(title + '.');
+  $('#toast').classList.remove('on'); S.saved = { title, where, at }; render(); $('#saved')?.scrollIntoView({ block: 'center', behavior: 'smooth' });
 }
 async function writeDir(o) { const f = await S.dir.getFileHandle(o.name, { create: true }), w = await f.createWritable(); await w.write(await Store.get('blobs', o.blob)); await w.close(); }
 function download(blob, name) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); }
 async function saveOut(o) {
-  if (inClaude) { if (!S.dl) return toast('الحفظ غير متاح في هذا العرض. استخدم نسخة التطبيق الكاملة.', 6000); try { await S.dl.save({ filename: o.name, data: await Store.get('blobs', o.blob) }); } catch { toast('لم يُحفظ الملف.'); } return; }
+  const p = S.p;
+  if (inClaude) { if (!S.dl) return toast('الحفظ غير متاح في هذا العرض. استخدم نسخة التطبيق الكاملة.', 6000); try { await S.dl.save({ filename: o.name, data: await Store.get('blobs', o.blob) }); await markSaved(p, [o], 'على جهازك'); } catch { toast('لم يُحفظ الملف.'); } return; }
   if (S.dir) {
-    try { if (await S.dir.requestPermission({ mode: 'readwrite' }) !== 'granted') return toast('لم يُسمح بالكتابة في المجلد.'); await writeDir(o); return toast(`حُفظ في المجلد «${S.dir.name}».`); }
+    try { if (await S.dir.requestPermission({ mode: 'readwrite' }) !== 'granted') return toast('لم يُسمح بالكتابة في المجلد.'); await writeDir(o); return markSaved(p, [o], `في المجلد «${S.dir.name}»`); }
     catch { toast('تعذر الحفظ في المجلد المحدد. ربما نُقل أو حُذف، فاختر مجلدًا آخر.', 6000); return; }
   }
   if (window.showSaveFilePicker) {
-    try { const h = await showSaveFilePicker({ suggestedName: o.name }); const w = await h.createWritable(); await w.write(await Store.get('blobs', o.blob)); await w.close(); return toast('حُفظ الملف.'); }
+    try { const h = await showSaveFilePicker({ suggestedName: o.name }); const w = await h.createWritable(); await w.write(await Store.get('blobs', o.blob)); await w.close(); return markSaved(p, [o], 'في المكان الذي اخترته'); }
     catch (e) { if (e.name === 'AbortError') return; }
   }
-  download(await Store.get('blobs', o.blob), o.name); toast('نُزّل الملف إلى مجلد التنزيلات.');
+  download(await Store.get('blobs', o.blob), o.name); await markSaved(p, [o], 'في مجلد التنزيلات');
 }
 async function share(o) {
   const b = await Store.get('blobs', o.blob), f = new File([b], o.name, { type: b.type });
@@ -473,6 +490,8 @@ const act = {
   go: b => go(+b.dataset.i), prev: () => go(S.i - 1), next: () => go(S.i + 1),
   size: b => { S.set.size = Math.min(58, Math.max(19, S.set.size + +b.dataset.d)); $('.text').style.fontSize = S.set.size + 'px'; saveSet(); },
   tools: b => { S.tools = !S.tools; b.setAttribute('aria-expanded', S.tools); $('.tools').classList.toggle('open', S.tools); },
+  fold: b => { const v = S[b.dataset.k] = !S[b.dataset.k]; b.setAttribute('aria-expanded', v); b.parentNode.nextElementSibling.hidden = !v; },
+  home: () => goHome(),
   edit: editText, rec: () => S.rec ? stopRec() : startRec(), cancelRec,
   pauseRec: () => { const r = S.rec; if (r?.state !== 'on') return; r.paused = !r.paused; r.paused ? r.mr.pause() : r.mr.resume(); render(); },
   play: () => S.playing ? (stopPlay(), render()) : play('raw', () => rendered(S.p.paras[S.i], {}, {})),
@@ -489,7 +508,7 @@ const act = {
   dir: async () => { if (await pickDir()) render(); },
   noDir: async () => { S.dir = null; S.set.noDir = true; saveSet(); await Store.del('kv', 'dir'); render(); },
   build, saveOut: b => saveOut(S.p.outputs.find(o => o.id === b.dataset.id)), share: b => share(S.p.outputs.find(o => o.id === b.dataset.id)),
-  delOut: async b => { const o = S.p.outputs.find(o => o.id === b.dataset.id); if (!await ask('حذف الملف الناتج؟', 'تبقى تسجيلات الفقرات كما هي، ويمكنك إنشاؤه من جديد.', 'حذف', true)) return; S.p.outputs = S.p.outputs.filter(x => x !== o); await save(); await dropBlobs([o.blob]); render(); }
+  delOut: async b => { const o = S.p.outputs.find(o => o.id === b.dataset.id); if (!await ask('حذف الملف الناتج؟', 'تبقى تسجيلات الفقرات كما هي، ويمكنك إنشاؤه من جديد.', 'حذف', true)) return; S.p.outputs = S.p.outputs.filter(x => x !== o); S.saved = null; await save(); await dropBlobs([o.blob]); render(); }
 };
 view.addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (b && !b.disabled) act[b.dataset.act]?.(b, e); });
 view.addEventListener('input', e => {
@@ -512,10 +531,11 @@ $('#fileSep').onchange = async e => {
   const id = uid(), old = p.sep.blob; await Store.put('blobs', id, new Blob([await f.arrayBuffer()], { type: f.type })); Object.assign(p.sep, { type: 'custom', blob: id, name: f.name }); await save(p); await dropBlobs([old]); render();
 };
 const locked = () => S.rec && (toast('أوقف التسجيل أولًا.'), true);
-$('#home').onclick = () => { if (locked()) return; stopPlay(); S.p = null; render(); };
+const goHome = () => { if (locked()) return; stopPlay(); S.p = S.saved = null; S.filesOpen = false; render(); scrollTo(0, 0); };
+$('#home').onclick = goHome;
 $('#settings').onclick = () => locked() || settings();
 $('#account').onclick = () => locked() || login();
-$('#tabs').onclick = e => { const t = e.target.closest('[data-tab]'); if (!t || locked()) return; stopPlay(); S.tab = t.dataset.tab; render(); scrollTo(0, 0); };
+$('#tabs').onclick = e => { const t = e.target.closest('[data-tab]'); if (!t || locked()) return; stopPlay(); S.tab = t.dataset.tab; S.rvOpen = false; S.saved = null; render(); scrollTo(0, 0); };
 addEventListener('dragover', e => { e.preventDefault(); $('#drop')?.classList.add('over'); });
 addEventListener('dragleave', () => $('#drop')?.classList.remove('over'));
 addEventListener('drop', e => { e.preventDefault(); $('#drop')?.classList.remove('over'); if (!S.p && e.dataTransfer.files[0]) loadFile(e.dataTransfer.files[0]); });
