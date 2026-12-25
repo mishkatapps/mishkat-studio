@@ -261,6 +261,7 @@
     if (o.trim || p.fx) biquad(x, 'hp', 60);
     if (Math.abs(p.pitch) > 0.05 || Math.abs(p.formant) > 0.05 || Math.abs(p.speed - 1) > 0.01 || p.mono || p.tremor) x = psola(x, p);
     if (p.whisper) x = whisper(x);
+    if (p.breath) { const w = biquad(whisper(x), 'hp', 900); for (let i = 0; i < x.length; i++) x[i] = x[i] * (1 - p.breath * 0.4) + w[i] * p.breath; }
     if (p.fx === 'radio' || p.fx === 'phone') {
       const [a, b] = p.fx === 'radio' ? [280, 3600] : [420, 2900];
       for (let i = 0; i < 2; i++) { biquad(x, 'hp', a); biquad(x, 'lp', b); }
@@ -322,15 +323,21 @@
     return { peaks: peaks.map(v => +(v / (mx || 1)).toFixed(3)), peak: mx, loud, f0: trackPitch(x).median, dur: x.length / SR };
   }
 
-  let enc = null;
+  let enc = null, carry = null;
+  // جزء من ملف طويل: ما يزيد من الصدى عن طول الجزء يُمزج مع بداية الجزء التالي
+  function addPart(y, n) {
+    if (carry) { if (carry.length > y.length) { const z = new Float32Array(carry.length); z.set(y); y = z; } for (let i = 0; i < carry.length; i++) y[i] += carry[i]; }
+    carry = y.length > n ? y.slice(n) : null; enc.add(y.subarray(0, n)); return n / SR;
+  }
   const ops = {
     analyze: m => analyze(m.pcm),
     preview: m => { const e = encoder('wav'); e.add(render(m.pcm, m.voice, m.opts)); return e.finish(); },
-    begin: m => { enc = encoder(m.format, m.kbps); return true; },
+    begin: m => { enc = encoder(m.format, m.kbps); carry = null; return true; },
     voice: m => { const y = render(m.pcm, m.voice, m.opts); enc.add(y); return y.length / SR; },
-    raw: m => { enc.add(m.pcm); return true; },
-    sep: m => { enc.add(separator(m.type, m.gap)); return true; },
-    finish: () => { const r = enc.finish(); enc = null; return r; }
+    part: m => { const n = m.pcm.length; if (m.raw) return addPart(m.pcm, n); const y = render(m.pcm, m.voice, m.opts); return addPart(y, Math.min(y.length, Math.ceil(n / (m.voice.speed || 1)))); },
+    raw: m => { enc.add(m.pcm); return m.pcm.length / SR; },
+    sep: m => { const y = separator(m.type, m.gap); enc.add(y); return y.length / SR; },
+    finish: () => { if (carry) { enc.add(carry); carry = null; } const r = enc.finish(); enc = null; return r; }
   };
   root.MishkatEngine = { SR, ops, render, separator, trackPitch, analyze, declip };
 })(typeof self !== 'undefined' ? self : globalThis);
