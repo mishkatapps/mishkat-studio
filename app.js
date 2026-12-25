@@ -8,7 +8,7 @@ const inClaude = !!(window.claude && window.claude.use), view = $('#view'), dlg 
 const ADJ = { pitch: 0, formant: 0, speed: 1, bass: 0, treble: 0, reverb: 0 };
 const SEPS = [['none', 'بلا فاصل'], ['silence', 'صمت'], ['bell', 'جرس'], ['tone', 'نغمة قصيرة'], ['gong', 'رنين عميق'], ['knock', 'طرقتان'], ['custom', 'ملف صوتي من عندي']];
 
-const S = { user: null, set: { size: 28, font: 'amiri', noise: true, countdown: false, mic: '', clientId: '', gap: null, sep: 'silence' }, tools: false, filesOpen: false, rvOpen: false, saved: null, recOk: null, p: null, i: 0, tab: 'record', rec: null, playing: null, busy: false, dir: null, dl: null };
+const S = { user: null, set: { size: 28, font: 'amiri', loudTip: true, noise: true, countdown: false, mic: '', clientId: '', gap: null, sep: 'silence' }, tools: false, filesOpen: false, rvOpen: false, saved: null, recOk: null, loud: null, p: null, i: 0, tab: 'record', rec: null, playing: null, busy: false, dir: null, dl: null };
 
 /* ---------- أدوات عامة ---------- */
 let toastT;
@@ -219,7 +219,7 @@ function dock(q, t, r) {
   if (r) return `<div class="ctl"><button data-act="cancelRec" ${r.state === 'saving' ? 'disabled' : ''}>إلغاء</button><span class="clock num" id="clock">${mmss(r.ms / 1000)}</span><button data-act="pauseRec" ${r.state !== 'on' ? 'disabled' : ''}>${r.paused ? 'متابعة' : 'إيقاف مؤقت'}</button></div>
   <button class="rec ${/on|saving/.test(r.state) ? 'on' : ''}" data-act="rec" ${r.state !== 'on' ? 'disabled' : ''}>${I.stop}<span id="recHint">${{ wait: 'جارٍ تشغيل الميكروفون', count: 'استعد', saving: 'جارٍ حفظ التسجيل' }[r.state] || (r.paused ? 'إنهاء (متوقف مؤقتًا)' : 'إنهاء التسجيل')}</span></button>`;
   const v = voiceOf(q.voice || S.p.voice.id), plain = v.id === 'orig' && (q.voice || !adjText(S.p.voice.adj));
-  return `${S.recOk === q.id ? `<div class="pill" role="status">${I.ok}<b>حُفظ تسجيل الفقرة ${S.i + 1}</b></div>` : ''}${t ? `<div class="take"><button class="main" data-act="play">${S.playing ? 'إيقاف' : 'استماع'}</button>${wavePath(t.peaks)}<span class="num small">${mmss(t.dur)}</span></div>` : ''}
+  return `${S.recOk === q.id ? `<div class="pill" role="status">${I.ok}<b>حُفظ تسجيل الفقرة ${S.i + 1}</b></div>` : ''}${S.loud === q.id ? `<div class="tip" role="status"><p>كان صوتك عاليًا جدًا، وأصلحه التطبيق قدر الإمكان. لصوت أنقى ابتعد قليلًا عن الميكروفون.</p><div class="row"><button data-act="loudOk">حسنًا</button><button class="link" data-act="loudOff">عدم الإظهار مرة أخرى</button></div></div>` : ''}${t ? `<div class="take"><button class="main" data-act="play">${S.playing ? 'إيقاف' : 'استماع'}</button>${wavePath(t.peaks)}<span class="num small">${mmss(t.dur)}</span></div>` : ''}
   ${q.takes.length ? `<div class="takes"><span class="dim">المحاولات</span>${q.takes.map((k, i) => `<button data-act="take" data-id="${k.id}" aria-pressed="${k.id === q.active}">${i + 1}، ${mmss(k.dur)}</button>`).join('')}<button class="bad" data-act="delTake">حذف المحاولة المختارة</button></div>` : ''}
   <div class="ctl"><button data-act="prev" ${S.i ? '' : 'disabled'}>السابقة</button>${t && !plain ? `<button data-act="playV">بصوت ${esc(v.name)}</button>` : ''}<button data-act="next" ${S.i < S.p.paras.length - 1 ? '' : 'disabled'} class="${t ? 'lamp' : ''}">التالية</button></div>
   <button class="rec" data-act="rec">${I.mic}<span>${t ? 'إعادة التسجيل' : 'تسجيل'}</span></button>`;
@@ -293,7 +293,7 @@ function tryVoice() {
 async function startRec() {
   if (S.rec) return;
   if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) return toast(isSecureContext ? 'هذا المتصفح لا يدعم التسجيل. استخدم إصدارًا حديثًا من Chrome أو Safari.' : 'الميكروفون يعمل فقط عبر رابط آمن يبدأ بـ https.', 7000);
-  stopPlay(); S.recOk = null;
+  stopPlay(); S.recOk = S.loud = null;
   const r = S.rec = { state: 'wait', ms: 0, paused: false, q: S.p.paras[S.i], p: S.p, chunks: [] }; render(); if (innerWidth <= 860) scrollTo(0, 0);
   const AC = window.AudioContext || window.webkitAudioContext; r.ac = new AC(); r.ac.resume?.();
   try {
@@ -345,7 +345,7 @@ async function finishRec(r) {
     await save(r.p);
     S.recOk = r.q.id; clearTimeout(okT); okT = setTimeout(() => { S.recOk = null; $('.pill')?.remove(); }, 5000);
     if (a.peak < 0.012) toast('التسجيل شبه صامت. تأكد من الميكروفون ثم أعد المحاولة.', 7000);
-    else if (a.peak > 0.995) toast('الصوت أعلى من اللازم وقد يظهر فيه تشويش. ابتعد قليلًا عن الميكروفون.', 6000);
+    else if (a.loud > 0.04 && S.set.loudTip) S.loud = r.q.id;   // علو شديد فقط، فالخفيف يُصلح دون تنبيه
   } catch (e) { toast(e.message === 'short' ? 'التسجيل قصير جدًا ولم يُحفظ.' : 'تعذر حفظ التسجيل: ' + (e.name === 'QuotaExceededError' ? 'مساحة التخزين ممتلئة.' : 'أعد المحاولة.'), 7000); }
   endRec(r);
 }
@@ -476,11 +476,12 @@ async function settings() {
   <label class="f">الميكروفون<select id="stMic"><option value="">الافتراضي</option>${mics.map(d => `<option value="${esc(d.deviceId)}" ${d.deviceId === S.set.mic ? 'selected' : ''}>${esc(d.label)}</option>`).join('')}</select>${mics.length ? '' : '<span class="small dim">تظهر الميكروفونات المتاحة بعد أول تسجيل.</span>'}</label>
   <label class="c"><input type="checkbox" id="stNoise" ${S.set.noise ? 'checked' : ''}>تنقية ضوضاء المكان أثناء التسجيل</label>
   <label class="c"><input type="checkbox" id="stCount" ${S.set.countdown ? 'checked' : ''}>عد تنازلي من 3 قبل التسجيل</label>
+  <label class="c"><input type="checkbox" id="stLoud" ${S.set.loudTip ? 'checked' : ''}>تنبيهي عندما يكون صوتي عاليًا جدًا</label>
   ${CFG.googleClientId || inClaude ? '' : `<label class="f">معرّف عميل Google (لصاحب الموقع)<input type="text" id="stCid" dir="ltr" value="${esc(S.set.clientId)}" placeholder="xxxx.apps.googleusercontent.com"></label>`}
   <p class="small dim">اختصارات لوحة المفاتيح: المسافة للتسجيل والإيقاف، السهمان للتنقل بين الفقرات، Enter للاستماع.</p>
   <div class="row"><button type="button" class="main" data-v="ok">حفظ الإعدادات</button><button type="button" data-v="">إلغاء</button></div>`, v => {
     if (v !== 'ok') return;
-    Object.assign(S.set, { font: $('#stFont').value, size: +$('#stSize').value, mic: $('#stMic').value, noise: $('#stNoise').checked, countdown: $('#stCount').checked }); if ($('#stCid')) S.set.clientId = $('#stCid').value.trim();
+    Object.assign(S.set, { font: $('#stFont').value, size: +$('#stSize').value, mic: $('#stMic').value, noise: $('#stNoise').checked, countdown: $('#stCount').checked, loudTip: $('#stLoud').checked }); if ($('#stCid')) S.set.clientId = $('#stCid').value.trim();
     saveSet(); if (S.p) { stopPlay(); render(); } toast('حُفظت الإعدادات.');
   });
   const show = () => { const s = $('#stSample').style; s.fontFamily = fontOf($('#stFont').value); s.fontSize = $('#stSize').value + 'px'; $('#stSizeO').textContent = $('#stSize').value; };
@@ -498,7 +499,7 @@ async function editText() {
 }
 
 /* ---------- الأحداث ---------- */
-const go = i => { if (S.rec || i < 0 || i >= S.p.paras.length) return; stopPlay(); S.i = S.p.at = i; S.tab = 'record'; save(); render(); if (innerWidth < 860) scrollTo(0, 0); };
+const go = i => { if (S.rec || i < 0 || i >= S.p.paras.length) return; S.loud = null; stopPlay(); S.i = S.p.at = i; S.tab = 'record'; save(); render(); if (innerWidth < 860) scrollTo(0, 0); };
 const setGap = v => { S.set.gap = v; $('#gapO').textContent = v + ' ث'; };
 const act = {
   pick: () => $('#fileText').click(), paste: () => importDialog('', ''), login,
@@ -509,6 +510,8 @@ const act = {
   tools: b => { S.tools = !S.tools; b.setAttribute('aria-expanded', S.tools); $('.tools').classList.toggle('open', S.tools); },
   fold: b => { const v = S[b.dataset.k] = !S[b.dataset.k]; b.setAttribute('aria-expanded', v); b.parentNode.nextElementSibling.hidden = !v; },
   home: () => goHome(),
+  loudOk: () => { S.loud = null; $('.tip')?.remove(); },
+  loudOff: () => { S.set.loudTip = false; saveSet(); act.loudOk(); toast('لن تظهر مرة أخرى. يمكنك إعادتها من الإعدادات.'); },
   edit: editText, rec: () => S.rec ? stopRec() : startRec(), cancelRec,
   pauseRec: () => { const r = S.rec; if (r?.state !== 'on') return; r.paused = !r.paused; r.paused ? r.mr.pause() : r.mr.resume(); render(); },
   play: () => S.playing ? (stopPlay(), render()) : play('raw', () => rendered(S.p.paras[S.i], {}, {})),

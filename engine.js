@@ -221,9 +221,43 @@
     return x;
   }
 
+  /* ---------- إصلاح القمم المقصوصة ----------
+     عندما يعلو الصوت على حد الميكروفون تُقطع قمم الموجة فيُسمع تشويش. نعيد رسم كل قمة بمنحنى
+     يتابع ميل الموجة قبل القطع وبعده. القمة السليمة القريبة من الحد يعيد المنحنى رسمها كما هي تقريبًا. */
+  function declip(x) {
+    const T = 0.95, N = x.length; let bad = 0, runs = 0;
+    for (let i = 4; i < N - 4; i++) {
+      if (Math.abs(x[i]) < T) continue;
+      const s = Math.sign(x[i]); let b = i, gap = 0;
+      for (let j = i + 1; j < N - 4 && gap < 3; j++) { if (x[j] * s >= T) { b = j; gap = 0; } else gap++; }
+      const a = i, L = b - a + 2, p = x[a - 1] * s, q = x[b + 1] * s;
+      i = b;
+      if (L < 4 || L > 260) continue;
+      // 0.7: أفضل قوة بالقياس، تصلح القص الشديد ولا تبالغ في الخفيف
+      const m0 = 0.7 * clamp((p - x[a - 3] * s) / 2, 0, 0.25) * L, m1 = 0.7 * clamp((q - x[b + 3] * s) / 2, 0, 0.25) * L;
+      const lim = 1.9; let top = 0;
+      const h = t => (2 * t ** 3 - 3 * t * t + 1) * p + (t ** 3 - 2 * t * t + t) * m0 + (3 * t * t - 2 * t ** 3) * q + (t * t - t ** 3) * m1;
+      for (let j = a; j <= b; j++) top = Math.max(top, h((j - a + 1) / L));
+      if (top < 1.02) continue;
+      const base = Math.max(p, q), k = top > lim ? (lim - base) / (top - base) : 1;
+      for (let j = a; j <= b; j++) { const v = h((j - a + 1) / L); x[j] = s * Math.max(v > base ? base + (v - base) * k : v, Math.min(x[j] * s, 1)); }
+      runs++; if (top > 1.1) bad += L;
+    }
+    return { bad, runs };
+  }
+  // خفض هادئ للصوت كله حتى لا تتجاوز ذروته الحد عند الحفظ
+  function fit(x) {
+    let mx = 0; for (let i = 0; i < x.length; i++) mx = Math.max(mx, Math.abs(x[i]));
+    if (mx <= 0.97) return x;
+    const g = Math.max(0.5, 0.97 / mx);
+    for (let i = 0; i < x.length; i++) { const v = x[i] * g, a = Math.abs(v); x[i] = a < 0.97 ? v : Math.sign(v) * 0.97; }
+    return x;
+  }
+
   function render(x, p, o) {
     p = Object.assign({ pitch: 0, formant: 0, speed: 1, bass: 0, treble: 0, reverb: 0 }, p); o = o || {};
-    if (o.trim) x = trim(x); else x = x.slice();
+    x = x.slice(); declip(x);
+    if (o.trim) x = trim(x);
     if (o.trim || p.fx) biquad(x, 'hp', 60);
     if (Math.abs(p.pitch) > 0.05 || Math.abs(p.formant) > 0.05 || Math.abs(p.speed - 1) > 0.01 || p.mono || p.tremor) x = psola(x, p);
     if (p.whisper) x = whisper(x);
@@ -239,7 +273,7 @@
     if (p.treble) biquad(x, 'high', 3800, p.treble);
     if (p.warm) compress(x);
     if (p.reverb > 0.01) x = reverb(x, Math.min(1, p.reverb));
-    if (o.level) level(x);
+    if (o.level) level(x); else fit(x);
     return x;
   }
 
@@ -282,9 +316,10 @@
   }
 
   function analyze(x) {
+    const loud = declip(x).bad / x.length;
     const K = 160, peaks = new Array(K).fill(0), b = x.length / K; let mx = 0;
     for (let i = 0; i < x.length; i++) { const a = Math.abs(x[i]), k = Math.min(K - 1, Math.floor(i / b)); if (a > peaks[k]) peaks[k] = a; if (a > mx) mx = a; }
-    return { peaks: peaks.map(v => +(v / (mx || 1)).toFixed(3)), peak: mx, f0: trackPitch(x).median, dur: x.length / SR };
+    return { peaks: peaks.map(v => +(v / (mx || 1)).toFixed(3)), peak: mx, loud, f0: trackPitch(x).median, dur: x.length / SR };
   }
 
   let enc = null;
@@ -297,5 +332,5 @@
     sep: m => { enc.add(separator(m.type, m.gap)); return true; },
     finish: () => { const r = enc.finish(); enc = null; return r; }
   };
-  root.MishkatEngine = { SR, ops, render, separator, trackPitch, analyze };
+  root.MishkatEngine = { SR, ops, render, separator, trackPitch, analyze, declip };
 })(typeof self !== 'undefined' ? self : globalThis);

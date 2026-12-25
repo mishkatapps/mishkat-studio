@@ -98,6 +98,7 @@ label.c{display:flex;gap:10px;align-items:center;min-height:44px;font-size:15px}
 .out{border-top:1px solid var(--line);padding:14px 0;display:grid;gap:8px}.out b{overflow-wrap:anywhere;font-weight:500;font-size:15px}audio{width:100%}
 .okbox{background:light-dark(#dcf1e6,#123d30);color:light-dark(#07543a,#b6f0d6);border-radius:12px;padding:12px 14px;display:grid;grid-template-columns:28px 1fr;gap:0 10px;align-items:center;margin:10px 0 14px}.okbox svg{width:28px;height:28px}.okbox span{grid-column:2;font-size:14px;overflow-wrap:anywhere}
 .oktxt{color:var(--ok)}.after{border-top:1px solid var(--line);padding-top:14px;display:grid;gap:8px}
+.tip{background:light-dark(#fff3cf,#3a3010);color:light-dark(#4a3700,#ffe59a);border-radius:12px;padding:10px 14px 6px;font-size:14px;margin-bottom:8px}.tip .row{margin-top:4px}.tip button{min-height:40px;padding:4px 16px;font-size:14px}.tip .link{color:inherit}
 .pill{display:flex;gap:8px;align-items:center;justify-content:center;background:light-dark(#dcf1e6,#123d30);color:light-dark(#07543a,#b6f0d6);border-radius:10px;padding:6px 10px;font-size:14px;margin-bottom:8px}.pill svg{width:20px;height:20px}
 .info bdi,.fname bdi,.out bdi{white-space:nowrap}
 .info{margin:0;background:var(--soft);border-radius:12px;padding:12px 14px}.info dt{font-size:14px;color:var(--dim)}.info dd{margin:0 0 8px;overflow-wrap:anywhere}.info dd:last-child{margin:0}
