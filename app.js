@@ -113,7 +113,7 @@ const nameHtml = n => esc(n).replace(/_(\d{4}-[\d_-]+\.\w+)$/, '_<bdi dir="ltr">
 const nameParts = (p, part, vn, adj, when, ext) => { const z = n => String(n).padStart(2, '0'); return [clean(p.name).slice(0, 80), part, vn, adj, `${when.getFullYear()}-${z(when.getMonth() + 1)}-${z(when.getDate())}_${z(when.getHours())}-${z(when.getMinutes())}-${z(when.getSeconds())}`].filter(Boolean).join('_') + '.' + ext; };
 function outName(list, part, when = new Date()) {
   const p = S.p, ids = [...new Set(list.map(q => q.voice || p.voice.id))];
-  const usesMain = list.some(q => !q.voice), v = ids.map(id => clean(voiceOf(id).name));
+  const usesMain = list.some(q => !q.voice), v = ids.filter(id => id !== 'orig').map(id => clean(voiceOf(id).name));   // الصوت الأصلي لا يُكتب في الاسم
   const vn = v.length > 3 ? 'أصوات-متعددة' : v.join('+');
   return nameParts(p, part, vn, usesMain && adjText(p.voice.adj), when, p.opts.format);
 }
