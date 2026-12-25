@@ -3,6 +3,9 @@
 @font-face{font-family:Amiri;src:url(fonts/amiri-arabic-400-normal.woff2);unicode-range:U+0600-06FF,U+0750-077F,U+FB50-FDFF,U+FE70-FEFF,U+200C-200F}
 @font-face{font-family:Amiri;src:url(fonts/amiri-latin-400-normal.woff2);unicode-range:U+0000-00FF,U+2000-200B,U+2010-206F}
 @font-face{font-family:Messiri;src:url(fonts/el-messiri-arabic-700-normal.woff2);font-weight:700}
+@font-face{font-family:Naskh;src:url(fonts/noto-naskh-arabic-arabic-400-normal.woff2);unicode-range:U+0600-06FF,U+0750-077F,U+FB50-FDFF,U+FE70-FEFF,U+200C-200F}
+@font-face{font-family:Shahrazad;src:url(fonts/scheherazade-new-arabic-400-normal.woff2);unicode-range:U+0600-06FF,U+0750-077F,U+FB50-FDFF,U+FE70-FEFF,U+200C-200F}
+@font-face{font-family:Cairo;src:url(fonts/cairo-arabic-400-normal.woff2);unicode-range:U+0600-06FF,U+0750-077F,U+FB50-FDFF,U+FE70-FEFF,U+200C-200F}
 :root{color-scheme:light dark;
  --bg:light-dark(#0b5f6b,#05282e);--on:#fff;--onsoft:light-dark(#d3ecee,#a5c9cd);
  --deep:light-dark(#084a54,#031c20);--card:light-dark(#fff,#0f2529);--soft:light-dark(#e9f4f4,#17363b);
@@ -64,7 +67,9 @@ main{flex:1;width:100%;max-width:1280px;margin:0 auto;padding:clamp(16px,2.6vw,3
 .tools{justify-content:center;font-size:14px;margin-bottom:8px}
 .dock{position:sticky;bottom:0;background:var(--card);border-top:1px solid var(--line);margin:0 calc(-1*clamp(16px,5vw,64px));padding:12px clamp(12px,3vw,28px) 14px}
 .ctl{display:flex;justify-content:space-between;align-items:center;gap:10px;max-width:640px;margin:0 auto}
-.rec{display:flex;align-items:center;justify-content:center;gap:12px;width:100%;max-width:640px;min-height:72px;margin:10px auto 0;border-radius:18px;background:var(--rec);color:#fff;font-size:22px;font-weight:600}.rec:disabled{opacity:.75}
+.rec{display:flex;align-items:center;justify-content:center;gap:12px;width:100%;max-width:640px;min-height:72px;margin:10px auto 0;border-radius:18px;background:#0b7a53;color:#fff;font-size:22px;font-weight:600}.rec.on{background:var(--rec)}.rec:disabled{opacity:.8}
+.outacts{display:grid;grid-template-columns:1fr auto;gap:8px}.outacts .bad{border:1px solid var(--line);padding:6px 24px}.outacts .lamp{grid-column:1/-1}
+.sample{border:1px solid var(--line);border-radius:12px;padding:8px 14px;line-height:1.9;height:150px;overflow:auto;overflow-wrap:anywhere}
 .rec svg{width:32px;height:32px}.clock{font-size:20px;font-weight:600;min-width:74px;text-align:center}
 .take{display:flex;gap:10px;align-items:center;margin-bottom:10px}
 .wave{flex:1;height:46px;cursor:pointer;display:block;border-radius:8px;background:var(--soft);--p:0%}

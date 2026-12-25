@@ -31,4 +31,4 @@
 | `store.js` | التخزين المحلي |
 | `sw.js` | العمل دون إنترنت |
 
-مكتبة MP3: ‏lamejs برخصة LGPL-3.0 في `vendor`. الخطوط: Readex Pro وAmiri وEl Messiri برخصة OFL.
+مكتبة MP3: ‏lamejs برخصة LGPL-3.0 في `vendor`. الخطوط: Readex Pro وAmiri وEl Messiri وNoto Naskh Arabic وScheherazade New وCairo برخصة OFL.

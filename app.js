@@ -8,7 +8,7 @@ const inClaude = !!(window.claude && window.claude.use), view = $('#view'), dlg 
 const ADJ = { pitch: 0, formant: 0, speed: 1, bass: 0, treble: 0, reverb: 0 };
 const SEPS = [['none', 'بلا فاصل'], ['silence', 'صمت'], ['bell', 'جرس'], ['tone', 'نغمة قصيرة'], ['gong', 'رنين عميق'], ['knock', 'طرقتان'], ['custom', 'ملف صوتي من عندي']];
 
-const S = { user: null, set: { size: 28, noise: true, countdown: false, mic: '', clientId: '', gap: null, sep: 'silence' }, tools: false, filesOpen: false, rvOpen: false, saved: null, recOk: null, p: null, i: 0, tab: 'record', rec: null, playing: null, busy: false, dir: null, dl: null };
+const S = { user: null, set: { size: 28, font: 'amiri', noise: true, countdown: false, mic: '', clientId: '', gap: null, sep: 'silence' }, tools: false, filesOpen: false, rvOpen: false, saved: null, recOk: null, p: null, i: 0, tab: 'record', rec: null, playing: null, busy: false, dir: null, dl: null };
 
 /* ---------- أدوات عامة ---------- */
 let toastT;
@@ -160,6 +160,10 @@ async function loadFile(f) {
 function openProject(p) { stopPlay(); S.p = p; S.saved = null; S.rvOpen = false; S.i = Math.min(p.at || 0, p.paras.length - 1); S.tab = 'record'; render(); }
 
 /* ---------- العرض ---------- */
+// خطوط النص المقروء. الأرقام واللاتيني من Readex في الخطوط التي لا تحتويها
+const FONTS = [['amiri', 'أميري', 'Amiri,"Traditional Arabic",serif'], ['naskh', 'نسخ', 'Naskh,Readex,serif'], ['shahrazad', 'شهرزاد', 'Shahrazad,Readex,serif'], ['cairo', 'القاهرة', 'Cairo,Readex,sans-serif'], ['messiri', 'المسيري', 'Messiri,Readex,sans-serif'], ['readex', 'ريدكس', 'Readex,sans-serif']];
+const fontOf = id => (FONTS.find(f => f[0] === id) || FONTS[0])[2].replace(/"/g, "'");
+const fontOpts = (pre = '') => FONTS.map(([k, n]) => `<option value="${k}" ${k === S.set.font ? 'selected' : ''}>${pre}${n}</option>`).join('');
 const LAMP = `<div class="lampbox" aria-hidden="true"><svg viewBox="0 0 118 176"><path d="M59 0v44M59 44 34 84M59 44l25 40" stroke="var(--dim)" stroke-width="2" fill="none"/><circle cx="59" cy="44" r="4" fill="var(--dim)"/><path d="M34 82h50l-9 22c14 7 20 20 16 34-4 13-17 20-32 20s-28-7-32-20c-4-14 2-27 16-34z" fill="var(--lamp)"/><path d="M59 82h25l-9 22c14 7 20 20 16 34-4 13-17 20-32 20z" fill="#dca51c" opacity=".55"/><path d="M34 82h50l-3 8H37z" fill="var(--main)"/><path d="M29 124h60" stroke="var(--main)" stroke-width="7"/><path d="M59 110c7 8 9 13 9 18a9 9 0 0 1-18 0c0-5 2-10 9-18z" fill="#fff8dc"/><path d="M46 158h26l4 9H42z" fill="var(--main)"/></svg></div>`;
 const I = { mic: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>', stop: '<svg viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2.500" fill="currentColor"/></svg>',
   user: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4.200"/><path d="M3.800 21c.8-4.500 4-6.500 8.200-6.500s7.400 2 8.200 6.500"/></svg>',
@@ -201,8 +205,9 @@ function renderRecord() {
   <div class="paras">${p.paras.map((x, i) => `<button data-act="go" data-i="${i}" ${i === S.i ? 'aria-current="true"' : ''} aria-label="الفقرة ${i + 1}${takeOf(x) ? '، مسجلة' : ''}" ${r ? 'disabled' : ''}><span class="dot ${takeOf(x) ? 'done' : ''}">${i + 1}</span><span class="t">${esc(x.text.slice(0, 60))}</span></button>`).join('')}</div></aside>
   <section class="arch stage">${LAMP}
   <div class="meta num"><button class="gear" data-act="tools" aria-expanded="${S.tools}">إعدادات</button><span class="pn">الفقرة <b>${S.i + 1}</b> من ${p.paras.length}</span><span>الكلمات <b>${nf(s.words)}</b></span><span>الأحرف <b>${nf(s.chars)}</b> <span class="small lt">(بلا مسافات وتشكيل ${nf(s.letters)})</span></span><span><i class="lt">المدة المتوقعة</i> <b>${mmss(s.secs)}</b></span></div>
-  <div class="text" style="font-size:${S.set.size}px">${esc(q.text)}</div>
+  <div class="text" style="font-size:${S.set.size}px;font-family:${fontOf(S.set.font)}">${esc(q.text)}</div>
   <div class="row tools ${S.tools ? 'open' : ''}" ${r ? 'hidden' : ''}><button data-act="size" data-d="-3" aria-label="تصغير الخط">خط أصغر</button><button data-act="size" data-d="3" aria-label="تكبير الخط">خط أكبر</button><button data-act="edit">تعديل النص</button>
+  <select id="tf" style="width:auto" aria-label="نوع الخط">${fontOpts('خط ')}</select>
   <label class="row"><span class="small">صوت الفقرة</span><select id="pv" style="width:auto">${`<option value="">صوت الملف (${esc(voiceOf(p.voice.id).name)})</option>` + VOICES.map(v => `<option value="${v.id}" ${q.voice === v.id ? 'selected' : ''}>${esc(v.name)}</option>`).join('')}</select></label></div>
   <div class="dock">${dock(q, t, r)}</div></section></div>`;
   $('.paras').scrollTop = keep;
@@ -212,7 +217,7 @@ function renderRecord() {
 }
 function dock(q, t, r) {
   if (r) return `<div class="ctl"><button data-act="cancelRec" ${r.state === 'saving' ? 'disabled' : ''}>إلغاء</button><span class="clock num" id="clock">${mmss(r.ms / 1000)}</span><button data-act="pauseRec" ${r.state !== 'on' ? 'disabled' : ''}>${r.paused ? 'متابعة' : 'إيقاف مؤقت'}</button></div>
-  <button class="rec" data-act="rec" ${r.state !== 'on' ? 'disabled' : ''}>${I.stop}<span id="recHint">${{ wait: 'جارٍ تشغيل الميكروفون', count: 'استعد', saving: 'جارٍ حفظ التسجيل' }[r.state] || (r.paused ? 'إنهاء (متوقف مؤقتًا)' : 'إنهاء التسجيل')}</span></button>`;
+  <button class="rec ${/on|saving/.test(r.state) ? 'on' : ''}" data-act="rec" ${r.state !== 'on' ? 'disabled' : ''}>${I.stop}<span id="recHint">${{ wait: 'جارٍ تشغيل الميكروفون', count: 'استعد', saving: 'جارٍ حفظ التسجيل' }[r.state] || (r.paused ? 'إنهاء (متوقف مؤقتًا)' : 'إنهاء التسجيل')}</span></button>`;
   const v = voiceOf(q.voice || S.p.voice.id), plain = v.id === 'orig' && (q.voice || !adjText(S.p.voice.adj));
   return `${S.recOk === q.id ? `<div class="pill" role="status">${I.ok}<b>حُفظ تسجيل الفقرة ${S.i + 1}</b></div>` : ''}${t ? `<div class="take"><button class="main" data-act="play">${S.playing ? 'إيقاف' : 'استماع'}</button>${wavePath(t.peaks)}<span class="num small">${mmss(t.dur)}</span></div>` : ''}
   ${q.takes.length ? `<div class="takes"><span class="dim">المحاولات</span>${q.takes.map((k, i) => `<button data-act="take" data-id="${k.id}" aria-pressed="${k.id === q.active}">${i + 1}، ${mmss(k.dur)}</button>`).join('')}<button class="bad" data-act="delTake">حذف المحاولة المختارة</button></div>` : ''}
@@ -248,7 +253,7 @@ async function renderExport() {
   <div class="f"><span style="font-size:15px">اسم الملف</span><div class="fname">${nameHtml(outName(rec.length ? rec : p.paras, p.opts.split ? 'فقرة-01' : ''))}</div></div>
   ${canDir ? `<div class="row"><span class="grow small">${S.dir ? `يُحفظ في المجلد: <b>${esc(S.dir.name)}</b>` : 'لم تحدد مجلدًا للحفظ بعد'}</span><button data-act="dir">${S.dir ? 'تغيير المجلد' : 'اختيار مجلد الحفظ'}</button>${S.dir ? '<button class="bad" data-act="noDir">إلغاء</button>' : ''}</div>` : inClaude ? '' : '<p class="small dim">هذا المتصفح لا يسمح للمواقع باختيار مجلد، فيُحفظ الملف في مجلد التنزيلات. اختيار المجلد متاح في Chrome وEdge على الحاسب.</p>'}
   <button class="main" data-act="build" ${rec.length ? '' : 'disabled'}>إنشاء الملف الصوتي</button>
-  <div id="outs">${p.outputs.length ? '<h2>الملفات الناتجة</h2>' : ''}${S.saved ? `<div class="okbox" id="saved" role="status">${I.ok}<b>${S.saved.title}</b><span>${esc(S.saved.where)}، الساعة ${clock(S.saved.at)}</span></div>` : ''}${p.outputs.map(o => `<div class="out"><b>${nameHtml(o.name)}</b><span class="small dim num">${mmss(o.dur)}، ${(o.size / 1048576).toFixed(1)} م.ب</span>${o.saved ? `<span class="small oktxt">${esc(o.saved.where)}، ${clock(o.saved.at)}</span>` : ''}<audio controls preload="metadata" data-k="${o.blob}"></audio><div class="row"><button class="${o.saved ? '' : 'main'}" data-act="saveOut" data-id="${o.id}">${o.saved ? 'حفظ مرة أخرى' : 'حفظ'}</button>${inClaude ? '' : `<button class="lamp" data-act="share" data-id="${o.id}">مشاركة</button>`}<button class="bad" data-act="delOut" data-id="${o.id}">حذف</button></div></div>`).join('')}${p.outputs.some(o => o.saved) ? '<div class="after"><button class="main" data-act="pick">فتح ملف نص جديد</button><button data-act="home">الصفحة الرئيسية</button></div>' : ''}</div></section></div>`;
+  <div id="outs">${p.outputs.length ? '<h2>الملفات الناتجة</h2>' : ''}${S.saved ? `<div class="okbox" id="saved" role="status">${I.ok}<b>${S.saved.title}</b><span>${esc(S.saved.where)}، الساعة ${clock(S.saved.at)}</span></div>` : ''}${p.outputs.map(o => `<div class="out"><b>${nameHtml(o.name)}</b><span class="small dim num">${mmss(o.dur)}، ${(o.size / 1048576).toFixed(1)} م.ب</span>${o.saved ? `<span class="small oktxt">${esc(o.saved.where)}، ${clock(o.saved.at)}</span>` : ''}<audio controls preload="metadata" data-k="${o.blob}"></audio><div class="outacts"><button class="${o.saved ? '' : 'main'}" data-act="saveOut" data-id="${o.id}">${o.saved ? 'حفظ مرة أخرى' : 'حفظ'}</button><button class="bad" data-act="delOut" data-id="${o.id}">حذف</button>${inClaude ? '' : `<button class="lamp" data-act="share" data-id="${o.id}">مشاركة</button>`}</div></div>`).join('')}${p.outputs.some(o => o.saved) ? '<div class="after"><button class="main" data-act="pick">فتح ملف نص جديد</button><button data-act="home">الصفحة الرئيسية</button></div>' : ''}</div></section></div>`;
   for (const a of $$('audio[data-k]')) { const b = await Store.get('blobs', a.dataset.k); if (b && a.isConnected) { const u = URL.createObjectURL(b); urls.push(u); a.src = u; } }
 }
 
@@ -459,7 +464,12 @@ async function onGoogle(res) {
 
 async function settings() {
   const mics = (await navigator.mediaDevices?.enumerateDevices?.().catch(() => []) || []).filter(d => d.kind === 'audioinput' && d.label);
-  await dialog(`<h2>الإعدادات</h2>
+  const done = dialog(`<h2>الإعدادات</h2>
+  <h3>نص القراءة</h3>
+  <label class="f">نوع الخط<select id="stFont">${fontOpts()}</select></label>
+  <label class="sl"><span>حجم الخط</span><b class="num" id="stSizeO">${S.set.size}</b><input type="range" id="stSize" min="19" max="58" step="1" value="${S.set.size}"></label>
+  <div class="sample" id="stSample">${esc((S.p?.paras[S.i].text || 'كان يا ما كان، في قديم الزمان، مصباحٌ صغيرٌ يضيء بيتًا على سفح الجبل.').slice(0, 90))}</div>
+  <h3>التسجيل</h3>
   <label class="f">الميكروفون<select id="stMic"><option value="">الافتراضي</option>${mics.map(d => `<option value="${esc(d.deviceId)}" ${d.deviceId === S.set.mic ? 'selected' : ''}>${esc(d.label)}</option>`).join('')}</select>${mics.length ? '' : '<span class="small dim">تظهر الميكروفونات المتاحة بعد أول تسجيل.</span>'}</label>
   <label class="c"><input type="checkbox" id="stNoise" ${S.set.noise ? 'checked' : ''}>تنقية ضوضاء المكان أثناء التسجيل</label>
   <label class="c"><input type="checkbox" id="stCount" ${S.set.countdown ? 'checked' : ''}>عد تنازلي من 3 قبل التسجيل</label>
@@ -467,9 +477,12 @@ async function settings() {
   <p class="small dim">اختصارات لوحة المفاتيح: المسافة للتسجيل والإيقاف، السهمان للتنقل بين الفقرات، Enter للاستماع.</p>
   <div class="row"><button type="button" class="main" data-v="ok">حفظ الإعدادات</button><button type="button" data-v="">إلغاء</button></div>`, v => {
     if (v !== 'ok') return;
-    Object.assign(S.set, { mic: $('#stMic').value, noise: $('#stNoise').checked, countdown: $('#stCount').checked }); if ($('#stCid')) S.set.clientId = $('#stCid').value.trim();
-    saveSet(); toast('حُفظت الإعدادات.');
+    Object.assign(S.set, { font: $('#stFont').value, size: +$('#stSize').value, mic: $('#stMic').value, noise: $('#stNoise').checked, countdown: $('#stCount').checked }); if ($('#stCid')) S.set.clientId = $('#stCid').value.trim();
+    saveSet(); if (S.p) { stopPlay(); render(); } toast('حُفظت الإعدادات.');
   });
+  const show = () => { const s = $('#stSample').style; s.fontFamily = fontOf($('#stFont').value); s.fontSize = $('#stSize').value + 'px'; $('#stSizeO').textContent = $('#stSize').value; };
+  $('#stFont').onchange = $('#stSize').oninput = show; show();
+  await done;
 }
 const saveSet = () => Store.put('kv', 'settings', { ...S.set }).catch(() => { });
 
@@ -519,6 +532,7 @@ view.addEventListener('input', e => {
 });
 view.addEventListener('change', e => {
   const t = e.target, p = S.p; if (!p) return;
+  if (t.id === 'tf') { S.set.font = t.value; $('.text').style.fontFamily = fontOf(t.value); saveSet(); return; }
   if (t.id === 'pv') { p.paras[S.i].voice = t.value || null; stopPlay(); }
   else if (t.id === 'xSplit') p.opts.split = !!t.value; else if (t.id === 'xFormat') p.opts.format = t.value;
   else if (t.id === 'xTrim') p.opts.trim = t.checked; else if (t.id === 'xLevel') p.opts.level = t.checked;
