@@ -8,7 +8,7 @@ const inClaude = !!(window.claude && window.claude.use), view = $('#view'), dlg 
 const ADJ = { pitch: 0, formant: 0, speed: 1, bass: 0, treble: 0, reverb: 0 };
 const SEPS = [['none', 'بلا فاصل'], ['silence', 'صمت'], ['bell', 'جرس'], ['tone', 'نغمة قصيرة'], ['gong', 'رنين عميق'], ['knock', 'طرقتان'], ['custom', 'ملف صوتي من عندي']];
 
-const S = { user: null, set: { size: 28, noise: true, countdown: false, mic: '', clientId: '' }, p: null, i: 0, tab: 'record', rec: null, playing: null, busy: false, dir: null, dl: null };
+const S = { user: null, set: { size: 28, noise: true, countdown: false, mic: '', clientId: '', gap: null, sep: 'silence' }, tools: false, p: null, i: 0, tab: 'record', rec: null, playing: null, busy: false, dir: null, dl: null };
 
 /* ---------- أدوات عامة ---------- */
 let toastT;
@@ -117,6 +117,9 @@ function outName(list, part, when = new Date()) {
   return [clean(p.name).slice(0, 80), part, vn, usesMain && adjText(p.voice.adj), `${when.getFullYear()}-${z(when.getMonth() + 1)}-${z(when.getDate())}_${z(when.getHours())}-${z(when.getMinutes())}-${z(when.getSeconds())}`].filter(Boolean).join('_') + '.' + p.opts.format;
 }
 
+// طول الصمت إعداد واحد للتطبيق كله، يُتذكر بين الملفات والجلسات
+const gapOf = p => S.set.gap ?? p.sep.gap;
+
 /* ---------- المشاريع ---------- */
 const owner = () => S.user ? 'g:' + S.user.sub : 'guest';
 let saveChain = Promise.resolve();
@@ -127,7 +130,7 @@ function save(p = S.p) {
   return saveChain;
 }
 function newProject(name, texts) {
-  return { id: uid(), owner: owner(), name, created: Date.now(), updated: Date.now(), paras: texts.map(t => ({ id: uid(), text: t, takes: [], active: null, voice: null })), voice: { id: 'orig', adj: { ...ADJ } }, sep: { type: 'silence', gap: 1.5, blob: null, name: '' }, opts: { format: 'mp3', trim: true, level: true, split: false }, outputs: [], at: 0 };
+  return { id: uid(), owner: owner(), name, created: Date.now(), updated: Date.now(), paras: texts.map(t => ({ id: uid(), text: t, takes: [], active: null, voice: null })), voice: { id: 'orig', adj: { ...ADJ } }, sep: { type: S.set.sep, gap: 1.5, blob: null, name: '' }, opts: { format: 'mp3', trim: true, level: true, split: false }, outputs: [], at: 0 };
 }
 async function dropBlobs(keys) { for (const k of keys) if (k) await Store.del('blobs', k); }
 
@@ -161,6 +164,8 @@ const LAMP = `<div class="lampbox" aria-hidden="true"><svg viewBox="0 0 118 176"
 const I = { mic: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>', stop: '<svg viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2.500" fill="currentColor"/></svg>' };
 
 function render() {
+  document.body.classList.toggle('reading', !!S.p && S.tab === 'record');
+  document.body.classList.toggle('live', !!S.rec);
   $('#tabs').hidden = !S.p;
   $$('#tabs button').forEach(b => { b.toggleAttribute('aria-current', b.dataset.tab === S.tab); if (b.dataset.tab === S.tab) b.setAttribute('aria-current', 'page'); });
   const a = $('#account');
@@ -186,9 +191,9 @@ function renderRecord() {
   view.innerHTML = `<div class="studio"><aside class="side"><h2>${esc(p.name)}</h2><div class="facts"><div>${nf(all.words)} كلمة، ${nf(all.chars)} حرف</div><div>سُجّل ${done} من ${p.paras.length}</div></div>
   <div class="paras">${p.paras.map((x, i) => `<button data-act="go" data-i="${i}" ${i === S.i ? 'aria-current="true"' : ''} aria-label="الفقرة ${i + 1}${takeOf(x) ? '، مسجلة' : ''}" ${r ? 'disabled' : ''}><span class="dot ${takeOf(x) ? 'done' : ''}">${i + 1}</span><span class="t">${esc(x.text.slice(0, 60))}</span></button>`).join('')}</div></aside>
   <section class="arch stage">${LAMP}
-  <div class="meta num"><span>الفقرة <b>${S.i + 1}</b> من ${p.paras.length}</span><span>الكلمات <b>${nf(s.words)}</b></span><span>الأحرف <b>${nf(s.chars)}</b> <span class="small">(بلا مسافات وتشكيل ${nf(s.letters)})</span></span><span>المدة المتوقعة <b>${mmss(s.secs)}</b></span></div>
+  <div class="meta num"><button class="gear" data-act="tools" aria-expanded="${S.tools}">إعدادات</button><span class="pn">الفقرة <b>${S.i + 1}</b> من ${p.paras.length}</span><span>الكلمات <b>${nf(s.words)}</b></span><span>الأحرف <b>${nf(s.chars)}</b> <span class="small lt">(بلا مسافات وتشكيل ${nf(s.letters)})</span></span><span><i class="lt">المدة المتوقعة</i> <b>${mmss(s.secs)}</b></span></div>
   <div class="text" style="font-size:${S.set.size}px">${esc(q.text)}</div>
-  <div class="row tools" ${r ? 'hidden' : ''}><button data-act="size" data-d="-3" aria-label="تصغير الخط">خط أصغر</button><button data-act="size" data-d="3" aria-label="تكبير الخط">خط أكبر</button><button data-act="edit">تعديل النص</button>
+  <div class="row tools ${S.tools ? 'open' : ''}" ${r ? 'hidden' : ''}><button data-act="size" data-d="-3" aria-label="تصغير الخط">خط أصغر</button><button data-act="size" data-d="3" aria-label="تكبير الخط">خط أكبر</button><button data-act="edit">تعديل النص</button>
   <label class="row"><span class="small">صوت الفقرة</span><select id="pv" style="width:auto">${`<option value="">صوت الملف (${esc(voiceOf(p.voice.id).name)})</option>` + VOICES.map(v => `<option value="${v.id}" ${q.voice === v.id ? 'selected' : ''}>${esc(v.name)}</option>`).join('')}</select></label></div>
   <div class="dock">${dock(q, t, r)}</div></section></div>`;
   $('.paras').scrollTop = keep;
@@ -221,18 +226,18 @@ const FMT = { pitch: zero(v => v > 0 ? `أعلى ${v}` : `أخفض ${-v}`), form
 
 let urls = [];
 async function renderExport() {
-  const p = S.p, rec = p.paras.filter(takeOf), secs = rec.reduce((s, q) => s + takeOf(q).dur, 0), canDir = !!window.showDirectoryPicker && !inClaude;
+  const p = S.p, rec = p.paras.filter(takeOf), secs = rec.reduce((s, q) => s + takeOf(q).dur, 0), canDir = canPickDir();
   urls.forEach(URL.revokeObjectURL); urls = [];
   view.innerHTML = `<div class="two"><section class="sheet"><div><h2>مراجعة الفقرات</h2><p class="dim num">سُجّل ${rec.length} من ${p.paras.length}، ومجموع التسجيل ${mmss(secs)}</p></div>
   <div>${p.paras.map((q, i) => { const t = takeOf(q); return `<div class="rv"><span class="dot ${t ? 'done' : ''}">${i + 1}</span><div><div class="t">${esc(q.text.slice(0, 120))}</div><div class="small dim num">${t ? `${mmss(t.dur)}، ${esc(voiceOf(q.voice || p.voice.id).name)}` : 'لم تُسجّل بعد'}</div></div><div class="row">${t ? `<button data-act="rvPlay" data-i="${i}">${S.playing === 'rv' + i ? 'إيقاف' : 'استماع'}</button>` : ''}<button data-act="go" data-i="${i}">${t ? 'إعادة التسجيل' : 'تسجيل'}</button></div></div>`; }).join('')}</div></section>
   <section class="sheet stick"><h2>التجميع</h2>
   <label class="f">الناتج<select id="xSplit"><option value="">ملف واحد لكل الفقرات</option><option value="1" ${p.opts.split ? 'selected' : ''}>ملف مستقل لكل فقرة</option></select></label>
   <div id="sepBox" ${p.opts.split ? 'hidden' : ''}><div style="font-size:15px;margin-bottom:6px">الفاصل بين الفقرات</div><div class="seps">${SEPS.map(([k, n]) => `<button data-act="sep" data-k="${k}" aria-pressed="${p.sep.type === k}">${n}</button>`).join('')}</div>
-  ${p.sep.type === 'custom' ? `<p class="small dim">${esc(p.sep.name)}</p>` : ''}${p.sep.type === 'none' ? '' : `<label class="sl" style="margin-top:12px"><span>مدة الصمت حول الفاصل</span><b class="num" id="gapO">${p.sep.gap} ث</b><input type="range" id="gap" min="0.5" max="8" step="0.5" value="${p.sep.gap}"></label><button class="link" data-act="trySep">استماع للفاصل</button>`}</div>
+  ${p.sep.type === 'custom' ? `<p class="small dim">${esc(p.sep.name)}</p>` : ''}${p.sep.type === 'none' ? '' : `<label class="sl" style="margin-top:12px"><span>${p.sep.type === 'silence' ? 'طول الصمت بين الفقرات' : 'طول الصمت حول الفاصل'}</span><b class="num" id="gapO">${gapOf(p)} ث</b></label><div class="gap"><button data-act="gapStep" data-d="-0.5" aria-label="صمت أقصر">−</button><input type="range" id="gap" aria-label="طول الصمت بالثواني" min="0.5" max="15" step="0.5" value="${gapOf(p)}"><button data-act="gapStep" data-d="0.5" aria-label="صمت أطول">+</button></div><button class="link" data-act="trySep">استماع للفاصل</button>`}</div>
   <div><label class="c"><input type="checkbox" id="xTrim" ${p.opts.trim ? 'checked' : ''}>قص الصمت من بداية كل فقرة ونهايتها</label><label class="c"><input type="checkbox" id="xLevel" ${p.opts.level ? 'checked' : ''}>توحيد مستوى الصوت بين الفقرات</label></div>
   <label class="f">الصيغة<select id="xFormat"><option value="mp3">MP3، حجم صغير ومناسب للمشاركة</option><option value="wav" ${p.opts.format === 'wav' ? 'selected' : ''}>WAV، أعلى جودة للمونتاج</option></select></label>
   <div class="f"><span style="font-size:15px">اسم الملف</span><div class="fname">${nameHtml(outName(rec.length ? rec : p.paras, p.opts.split ? 'فقرة-01' : ''))}</div></div>
-  ${canDir ? `<div class="row"><span class="grow small">${S.dir ? `يُحفظ في المجلد: <b>${esc(S.dir.name)}</b>` : 'لم تحدد مجلدًا للحفظ بعد'}</span><button data-act="dir">${S.dir ? 'تغيير المجلد' : 'اختيار مجلد الحفظ'}</button>${S.dir ? '<button class="bad" data-act="noDir">إلغاء</button>' : ''}</div>` : inClaude ? '' : '<p class="small dim">هذا المتصفح يحفظ في مجلد التنزيلات. لاختيار المجلد استخدم Chrome أو Edge على الحاسب.</p>'}
+  ${canDir ? `<div class="row"><span class="grow small">${S.dir ? `يُحفظ في المجلد: <b>${esc(S.dir.name)}</b>` : 'لم تحدد مجلدًا للحفظ بعد'}</span><button data-act="dir">${S.dir ? 'تغيير المجلد' : 'اختيار مجلد الحفظ'}</button>${S.dir ? '<button class="bad" data-act="noDir">إلغاء</button>' : ''}</div>` : inClaude ? '' : '<p class="small dim">هذا المتصفح لا يسمح للمواقع باختيار مجلد، فيُحفظ الملف في مجلد التنزيلات. اختيار المجلد متاح في Chrome وEdge على الحاسب.</p>'}
   <button class="main" data-act="build" ${rec.length ? '' : 'disabled'}>إنشاء الملف الصوتي</button>
   <div id="outs">${p.outputs.length ? '<h2>الملفات الناتجة</h2>' : ''}${p.outputs.map(o => `<div class="out"><b>${nameHtml(o.name)}</b><span class="small dim num">${mmss(o.dur)}، ${(o.size / 1048576).toFixed(1)} م.ب</span><audio controls preload="metadata" data-k="${o.blob}"></audio><div class="row"><button class="main" data-act="saveOut" data-id="${o.id}">حفظ</button>${inClaude ? '' : `<button class="lamp" data-act="share" data-id="${o.id}">مشاركة</button>`}<button class="bad" data-act="delOut" data-id="${o.id}">حذف</button></div></div>`).join('')}</div></section></div>`;
   for (const a of $$('audio[data-k]')) { const b = await Store.get('blobs', a.dataset.k); if (b && a.isConnected) { const u = URL.createObjectURL(b); urls.push(u); a.src = u; } }
@@ -275,7 +280,7 @@ async function startRec() {
   if (S.rec) return;
   if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) return toast(isSecureContext ? 'هذا المتصفح لا يدعم التسجيل. استخدم إصدارًا حديثًا من Chrome أو Safari.' : 'الميكروفون يعمل فقط عبر رابط آمن يبدأ بـ https.', 7000);
   stopPlay();
-  const r = S.rec = { state: 'wait', ms: 0, paused: false, q: S.p.paras[S.i], p: S.p, chunks: [] }; render();
+  const r = S.rec = { state: 'wait', ms: 0, paused: false, q: S.p.paras[S.i], p: S.p, chunks: [] }; render(); if (innerWidth <= 860) scrollTo(0, 0);
   const AC = window.AudioContext || window.webkitAudioContext; r.ac = new AC(); r.ac.resume?.();
   try {
     const audio = { channelCount: 1, noiseSuppression: S.set.noise, echoCancellation: false, autoGainControl: S.set.noise };
@@ -330,11 +335,26 @@ async function finishRec(r) {
 }
 
 /* ---------- التجميع والحفظ والمشاركة ---------- */
+const canPickDir = () => !!window.showDirectoryPicker && !inClaude;
+async function pickDir() {
+  try { S.dir = await showDirectoryPicker({ id: 'mishkat', mode: 'readwrite' }); S.set.noDir = false; await Store.put('kv', 'dir', S.dir); saveSet(); return true; }
+  catch (e) { if (e.name !== 'AbortError') toast('تعذر استخدام هذا المجلد. اختر مجلدًا آخر.'); return false; }
+}
+// يُستدعى من ضغطة زر الإنشاء: يطلب المجلد أول مرة فقط، ويجدد إذن المتصفح بالكتابة فيه عند الحاجة
+async function readyDir() {
+  if (!canPickDir()) return true;
+  if (S.dir) { try { if (await S.dir.requestPermission({ mode: 'readwrite' }) !== 'granted') toast('لم يُسمح بالكتابة في المجلد. سيبقى الملف في التطبيق لتحفظه بنفسك.', 6000); } catch { } return true; }
+  if (S.set.noDir) return true;
+  const v = await dialog('<h2>أين تُحفظ الملفات؟</h2><p>اختر المجلد مرة واحدة. سيتذكره التطبيق ويحفظ فيه كل ملف تنشئه تلقائيًا، ويمكنك تغييره لاحقًا من شاشة التجميع.</p><div class="row"><button type="button" class="main" data-v="pick">اختيار المجلد</button><button type="button" data-v="skip">المتابعة بدون مجلد</button></div>', v => v === 'pick' ? pickDir() : true);
+  if (v === 'skip') { S.set.noDir = true; saveSet(); }
+  return !!v;
+}
 async function build() {
   const p = S.p, list = p.paras.filter(takeOf), miss = p.paras.map((q, i) => takeOf(q) ? 0 : i + 1).filter(Boolean);
   if (S.busy || !list.length) return;
   if (miss.length && !await ask('توجد فقرات غير مسجلة', `الفقرات: ${miss.slice(0, 15).join('، ')}${miss.length > 15 ? ' وغيرها' : ''}. سيُنشأ الملف من الفقرات المسجلة فقط.`, 'متابعة بدونها')) return;
-  stopPlay(); S.busy = true; let stop = false; const when = new Date(), made = [];
+  if (!await readyDir() || S.busy) return;
+  stopPlay(); S.busy = true; let stop = false, done = false; const when = new Date(), made = [];
   dialog('<h2>جارٍ إنشاء الملف الصوتي</h2><progress id="pg" max="1" value="0"></progress><p class="dim num" id="pgT"></p><div class="row"><button type="button" data-v="stop">إيقاف</button></div>').then(v => { if (S.busy) { stop = true; Engine.kill(); } });
   const step = (i, n) => { const g = $('#pg'); if (g) { g.value = i / n; $('#pgT').textContent = `الفقرة ${Math.min(i + 1, n)} من ${n}`; } };
   const add = async (r, name) => { const id = uid(); await Store.put('blobs', id, r.blob); made.push({ id, blob: id, name, dur: r.dur, size: r.blob.size, at: Date.now() }); };
@@ -347,7 +367,7 @@ async function build() {
       step(i, list.length); const q = list[i];
       if (p.opts.split) await start();
       else if (i && p.sep.type !== 'none') {
-        const half = custom ? p.sep.gap / 2 : p.sep.gap;
+        const half = custom ? gapOf(p) / 2 : gapOf(p);
         await Engine.call('sep', { type: 'silence' === p.sep.type || custom ? 'silence' : p.sep.type, gap: half });
         if (custom) { await Engine.call('raw', { pcm: custom.slice() }); await Engine.call('sep', { type: 'silence', gap: half }); }
       }
@@ -358,12 +378,17 @@ async function build() {
     if (stop) throw new Error('cancel');
     p.outputs.unshift(...made); await save(p);
     S.busy = false; dlg.close(); render();
-    if (S.dir && await S.dir.queryPermission?.({ mode: 'readwrite' }) === 'granted') { for (const m of made) await writeDir(m); toast(`حُفظ في المجلد «${S.dir.name}».`); }
-    else toast('الملف جاهز. استمع إليه ثم احفظه أو شاركه.');
+    done = true;
   } catch (e) {
     S.busy = false; if (dlg.open) dlg.close(); await dropBlobs(made.map(m => m.blob)); render();
     toast(stop ? 'أُوقف الإنشاء.' : e.name === 'QuotaExceededError' ? 'مساحة التخزين ممتلئة. احذف ملفات ناتجة قديمة ثم أعد المحاولة.' : 'تعذر إنشاء الملف. أعد المحاولة.', 6000);
   }
+  if (!done) return;
+  // الحفظ خطوة مستقلة: فشلها لا يحذف الملف الناتج من التطبيق
+  try {
+    if (S.dir && await S.dir.queryPermission({ mode: 'readwrite' }) === 'granted') { for (const m of made) await writeDir(m); return toast(`حُفظ في المجلد «${S.dir.name}».`); }
+  } catch { return toast('الملف جاهز، لكن تعذر حفظه في المجلد. ربما نُقل أو حُذف، فاختر مجلدًا آخر ثم اضغط «حفظ».', 7000); }
+  toast('الملف جاهز. استمع إليه ثم احفظه أو شاركه.');
 }
 async function writeDir(o) { const f = await S.dir.getFileHandle(o.name, { create: true }), w = await f.createWritable(); await w.write(await Store.get('blobs', o.blob)); await w.close(); }
 function download(blob, name) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); }
@@ -440,12 +465,14 @@ async function editText() {
 
 /* ---------- الأحداث ---------- */
 const go = i => { if (S.rec || i < 0 || i >= S.p.paras.length) return; stopPlay(); S.i = S.p.at = i; S.tab = 'record'; save(); render(); if (innerWidth < 860) scrollTo(0, 0); };
+const setGap = v => { S.set.gap = v; $('#gapO').textContent = v + ' ث'; };
 const act = {
   pick: () => $('#fileText').click(), paste: () => importDialog('', ''), login,
   open: async b => { const p = await Store.get('projects', b.dataset.id); if (p) openProject(p); },
   delProject: async b => { const p = await Store.get('projects', b.dataset.id); if (p && await ask('حذف الملف وكل تسجيلاته؟', `سيُحذف «${p.name}» من هذا الجهاز ولا يمكن استرجاعه.`, 'حذف الملف', true)) { await Store.del('projects', p.id); await dropBlobs([...p.paras.flatMap(q => q.takes.map(t => t.blob)), ...p.outputs.map(o => o.blob), p.sep.blob]); render(); } },
   go: b => go(+b.dataset.i), prev: () => go(S.i - 1), next: () => go(S.i + 1),
   size: b => { S.set.size = Math.min(58, Math.max(19, S.set.size + +b.dataset.d)); $('.text').style.fontSize = S.set.size + 'px'; saveSet(); },
+  tools: b => { S.tools = !S.tools; b.setAttribute('aria-expanded', S.tools); $('.tools').classList.toggle('open', S.tools); },
   edit: editText, rec: () => S.rec ? stopRec() : startRec(), cancelRec,
   pauseRec: () => { const r = S.rec; if (r?.state !== 'on') return; r.paused = !r.paused; r.paused ? r.mr.pause() : r.mr.resume(); render(); },
   play: () => S.playing ? (stopPlay(), render()) : play('raw', () => rendered(S.p.paras[S.i], {}, {})),
@@ -456,10 +483,11 @@ const act = {
   voice: b => { S.p.voice.id = b.dataset.id; save(); stopPlay(); render(); if (S.p.paras.some(takeOf)) tryVoice(); },
   tryVoice, resetAdj: () => { S.p.voice.adj = { ...ADJ }; save(); render(); },
   rvPlay: b => { const q = S.p.paras[+b.dataset.i]; play('rv' + b.dataset.i, () => rendered(q, paraVoice(q), { trim: S.p.opts.trim, level: S.p.opts.level })); },
-  sep: b => { if (b.dataset.k === 'custom') return $('#fileSep').click(); S.p.sep.type = b.dataset.k; save(); render(); },
-  trySep: async () => play('sep', async () => { if (S.p.sep.type === 'custom') return Store.get('blobs', S.p.sep.blob); await Engine.call('begin', { format: 'wav' }); await Engine.call('sep', { type: S.p.sep.type, gap: S.p.sep.gap }); return (await Engine.call('finish')).blob; }),
-  dir: async () => { try { S.dir = await showDirectoryPicker({ id: 'mishkat', mode: 'readwrite' }); await Store.put('kv', 'dir', S.dir); render(); } catch (e) { if (e.name !== 'AbortError') toast('تعذر استخدام هذا المجلد. اختر مجلدًا آخر.'); } },
-  noDir: async () => { S.dir = null; await Store.del('kv', 'dir'); render(); },
+  sep: b => { if (b.dataset.k === 'custom') return $('#fileSep').click(); S.p.sep.type = S.set.sep = b.dataset.k; saveSet(); save(); render(); },
+  gapStep: b => { const v = Math.min(15, Math.max(0.5, gapOf(S.p) + +b.dataset.d)); $('#gap').value = v; setGap(v); saveSet(); },
+  trySep: async () => play('sep', async () => { if (S.p.sep.type === 'custom') return Store.get('blobs', S.p.sep.blob); await Engine.call('begin', { format: 'wav' }); await Engine.call('sep', { type: S.p.sep.type, gap: gapOf(S.p) }); return (await Engine.call('finish')).blob; }),
+  dir: async () => { if (await pickDir()) render(); },
+  noDir: async () => { S.dir = null; S.set.noDir = true; saveSet(); await Store.del('kv', 'dir'); render(); },
   build, saveOut: b => saveOut(S.p.outputs.find(o => o.id === b.dataset.id)), share: b => share(S.p.outputs.find(o => o.id === b.dataset.id)),
   delOut: async b => { const o = S.p.outputs.find(o => o.id === b.dataset.id); if (!await ask('حذف الملف الناتج؟', 'تبقى تسجيلات الفقرات كما هي، ويمكنك إنشاؤه من جديد.', 'حذف', true)) return; S.p.outputs = S.p.outputs.filter(x => x !== o); await save(); await dropBlobs([o.blob]); render(); }
 };
@@ -467,13 +495,14 @@ view.addEventListener('click', e => { const b = e.target.closest('[data-act]'); 
 view.addEventListener('input', e => {
   const t = e.target, p = S.p;
   if (t.dataset.adj) { p.voice.adj[t.dataset.adj] = +t.value; $('#o_' + t.dataset.adj).textContent = FMT[t.dataset.adj](+t.value); }
-  if (t.id === 'gap') { p.sep.gap = +t.value; $('#gapO').textContent = t.value + ' ث'; }
+  if (t.id === 'gap') setGap(+t.value);
 });
 view.addEventListener('change', e => {
   const t = e.target, p = S.p; if (!p) return;
   if (t.id === 'pv') { p.paras[S.i].voice = t.value || null; stopPlay(); }
   else if (t.id === 'xSplit') p.opts.split = !!t.value; else if (t.id === 'xFormat') p.opts.format = t.value;
   else if (t.id === 'xTrim') p.opts.trim = t.checked; else if (t.id === 'xLevel') p.opts.level = t.checked;
+  if (t.id === 'gap') saveSet();
   save(); if (/^(pv|x(Split|Format))$/.test(t.id)) render();
 });
 $('#fileText').onchange = e => { loadFile(e.target.files[0]); e.target.value = ''; };
