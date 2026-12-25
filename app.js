@@ -211,12 +211,13 @@ function renderRecord() {
   if (cr.left < br.left || cr.right > br.right) box.scrollLeft += cr.left - br.left - br.width / 2;
 }
 function dock(q, t, r) {
-  if (r) return `<div class="ctl"><button data-act="cancelRec" ${r.state === 'saving' ? 'disabled' : ''}>إلغاء</button><button class="rec" data-act="rec" aria-label="إيقاف وحفظ" ${r.state !== 'on' ? 'disabled' : ''}>${I.stop}</button><button data-act="pauseRec" ${r.state !== 'on' ? 'disabled' : ''}>${r.paused ? 'متابعة' : 'إيقاف مؤقت'}</button><span class="clock num" id="clock">${mmss(r.ms / 1000)}</span></div><p class="hint" id="recHint" style="display:block">${{ wait: 'جارٍ تشغيل الميكروفون', count: 'استعد', saving: 'جارٍ حفظ التسجيل' }[r.state] || (r.paused ? 'التسجيل متوقف مؤقتًا' : 'يسجّل الآن. اضغط المربع عند الانتهاء.')}</p>`;
+  if (r) return `<div class="ctl"><button data-act="cancelRec" ${r.state === 'saving' ? 'disabled' : ''}>إلغاء</button><span class="clock num" id="clock">${mmss(r.ms / 1000)}</span><button data-act="pauseRec" ${r.state !== 'on' ? 'disabled' : ''}>${r.paused ? 'متابعة' : 'إيقاف مؤقت'}</button></div>
+  <button class="rec" data-act="rec" ${r.state !== 'on' ? 'disabled' : ''}>${I.stop}<span id="recHint">${{ wait: 'جارٍ تشغيل الميكروفون', count: 'استعد', saving: 'جارٍ حفظ التسجيل' }[r.state] || (r.paused ? 'إنهاء (متوقف مؤقتًا)' : 'إنهاء التسجيل')}</span></button>`;
   const v = voiceOf(q.voice || S.p.voice.id), plain = v.id === 'orig' && (q.voice || !adjText(S.p.voice.adj));
   return `${S.recOk === q.id ? `<div class="pill" role="status">${I.ok}<b>حُفظ تسجيل الفقرة ${S.i + 1}</b></div>` : ''}${t ? `<div class="take"><button class="main" data-act="play">${S.playing ? 'إيقاف' : 'استماع'}</button>${wavePath(t.peaks)}<span class="num small">${mmss(t.dur)}</span></div>` : ''}
-  <div class="ctl"><button data-act="prev" ${S.i ? '' : 'disabled'}>السابقة</button><button class="rec" data-act="rec" aria-label="${t ? 'إعادة تسجيل الفقرة' : 'تسجيل الفقرة'}">${I.mic}</button><button data-act="next" ${S.i < S.p.paras.length - 1 ? '' : 'disabled'} class="${t ? 'lamp' : ''}">التالية</button>${t && !plain ? `<button data-act="playV">بصوت ${esc(v.name)}</button>` : ''}</div>
   ${q.takes.length ? `<div class="takes"><span class="dim">المحاولات</span>${q.takes.map((k, i) => `<button data-act="take" data-id="${k.id}" aria-pressed="${k.id === q.active}">${i + 1}، ${mmss(k.dur)}</button>`).join('')}<button class="bad" data-act="delTake">حذف المحاولة المختارة</button></div>` : ''}
-  <p class="hint">${t ? 'لإعادة التسجيل اضغط الميكروفون، وتبقى المحاولة السابقة محفوظة.' : 'اضغط الميكروفون واقرأ الفقرة.'}</p>`;
+  <div class="ctl"><button data-act="prev" ${S.i ? '' : 'disabled'}>السابقة</button>${t && !plain ? `<button data-act="playV">بصوت ${esc(v.name)}</button>` : ''}<button data-act="next" ${S.i < S.p.paras.length - 1 ? '' : 'disabled'} class="${t ? 'lamp' : ''}">التالية</button></div>
+  <button class="rec" data-act="rec">${I.mic}<span>${t ? 'إعادة التسجيل' : 'تسجيل'}</span></button>`;
 }
 
 function renderVoice() {

@@ -63,15 +63,14 @@ main{flex:1;width:100%;max-width:1280px;margin:0 auto;padding:clamp(16px,2.6vw,3
 .text{font-family:Amiri,"Traditional Arabic",serif;line-height:2;white-space:pre-wrap;overflow-wrap:anywhere;text-align:start;margin:18px auto;width:100%;max-width:34em;flex:1;position:relative}
 .tools{justify-content:center;font-size:14px;margin-bottom:8px}
 .dock{position:sticky;bottom:0;background:var(--card);border-top:1px solid var(--line);margin:0 calc(-1*clamp(16px,5vw,64px));padding:12px clamp(12px,3vw,28px) 14px}
-.ctl{display:flex;justify-content:center;align-items:center;gap:10px}
-.rec{width:76px;height:76px;border-radius:50%;padding:0;background:var(--rec);color:#fff;display:grid;place-items:center;flex:none}
+.ctl{display:flex;justify-content:space-between;align-items:center;gap:10px;max-width:640px;margin:0 auto}
+.rec{display:flex;align-items:center;justify-content:center;gap:12px;width:100%;max-width:640px;min-height:72px;margin:10px auto 0;border-radius:18px;background:var(--rec);color:#fff;font-size:22px;font-weight:600}.rec:disabled{opacity:.75}
 .rec svg{width:32px;height:32px}.clock{font-size:20px;font-weight:600;min-width:74px;text-align:center}
 .take{display:flex;gap:10px;align-items:center;margin-bottom:10px}
 .wave{flex:1;height:46px;cursor:pointer;display:block;border-radius:8px;background:var(--soft);--p:0%}
 .wave path{fill:var(--main)}
-.takes{display:flex;gap:4px;flex-wrap:wrap;justify-content:center;align-items:center;margin-top:10px;font-size:14px}
+.takes{display:flex;gap:4px;flex-wrap:wrap;justify-content:center;align-items:center;margin-bottom:10px;font-size:14px}
 .takes button{min-height:36px;padding:2px 12px;font-size:14px}.takes button[aria-pressed=true]{background:var(--main);color:var(--onmain)}
-.hint{text-align:center;color:var(--dim);font-size:14px;margin-top:8px}
 
 /* الأصوات والتجميع */
 .sheet{background:var(--card);color:var(--ink);border-radius:18px;padding:clamp(18px,3vw,32px);display:grid;gap:22px}
@@ -107,9 +106,9 @@ dialog::backdrop{background:#021a1ecc}dialog form{display:grid;gap:16px}dialog o
  header nav{order:3;width:100%;margin:0}header nav button{flex:auto;padding:6px 8px;font-size:15px}
  nav:not([hidden])+.acts{margin-inline-start:auto}.start{gap:16px}.start .lead{font-size:14px}.start .lampbox{width:84px;height:125px}.start .lampbox::before{top:80px;width:220px;height:220px;margin:-110px}.list{margin-top:16px}
  .side{position:static;padding:10px 12px;gap:6px}.paras{flex-direction:row}.paras span.t{display:none}.paras button{padding:4px}
- #toast{bottom:auto;top:12px}header nav button{white-space:nowrap;font-size:14px!important}.side .facts{display:flex;gap:4px 14px;flex-wrap:wrap}main{padding-top:12px;padding-bottom:0}.studio{gap:12px}.meta{font-size:14px}.hint{display:none}.rec{width:66px;height:66px}.dock{padding:8px 12px 10px}.take{margin-bottom:6px}.wave{height:36px}
+ #toast{bottom:auto;top:12px}header nav button{white-space:nowrap;font-size:14px!important}.side .facts{display:flex;gap:4px 14px;flex-wrap:wrap}main{padding-top:12px;padding-bottom:0}.studio{gap:12px}.meta{font-size:14px}.takes{margin-bottom:6px}.rec{margin-top:8px}.dock{padding:8px 12px 10px}.take{margin-bottom:6px}.wave{height:36px}
  .stage{min-height:calc(100vh - 270px);min-height:calc(100dvh - 270px)}.stage .lampbox{height:104px;width:70px}.stage .lampbox::before{top:68px}
- .ctl{gap:6px}.ctl button:not(.rec){padding:6px 11px}.clock{min-width:58px;font-size:18px}
+ .ctl{gap:6px}.ctl button{padding:6px 16px}.clock{min-width:58px;font-size:18px}
  .rv{grid-template-columns:28px minmax(0,1fr)}.rv .row{grid-column:2}
 
  /* القراءة على الهاتف: النص أقرب ما يكون لأعلى الشاشة */
@@ -120,7 +119,7 @@ dialog::backdrop{background:#021a1ecc}dialog form{display:grid;gap:16px}dialog o
  .side h2,.side .facts div:first-child{display:none}.side .facts{flex:none;font-size:13px}.paras{flex:1;padding:2px}
  .stage{border-radius:14px 14px 0 0;min-height:calc(100vh - 116px);min-height:calc(100dvh - 116px);padding-top:4px}.live .stage{min-height:calc(100vh - 64px);min-height:calc(100dvh - 64px)}
  .stage .lampbox{position:absolute;top:0;inset-inline-end:10px;width:32px;height:48px;margin:0}.stage .lampbox::before{top:31px;width:130px;height:130px;margin:-65px}
- .meta{justify-content:flex-start;align-items:center;gap:2px 14px;min-height:44px;padding-inline-end:44px}.meta .pn,.meta .lt{display:none}
+ .meta{justify-content:flex-start;align-items:center;gap:2px 9px;min-height:44px;padding-inline-end:36px}.meta .pn,.meta .lt{display:none}
  .gear{display:block;padding:4px 12px;font-size:14px}.live .gear{display:none}
  .tools{display:none;order:1;margin:4px 0 8px}.tools.open{display:flex}.tools[hidden]{display:none!important}
  .text{order:2;margin:2px auto 14px}.dock{order:3}
