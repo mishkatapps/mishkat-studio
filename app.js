@@ -371,8 +371,11 @@ async function build() {
   if (miss.length && !await ask('توجد فقرات غير مسجلة', `الفقرات: ${miss.slice(0, 15).join('، ')}${miss.length > 15 ? ' وغيرها' : ''}. سيُنشأ الملف من الفقرات المسجلة فقط.`, 'متابعة بدونها')) return;
   if (!await readyDir() || S.busy) return;
   stopPlay(); S.busy = true; let stop = false, done = false; const when = new Date(), made = [];
-  dialog('<h2>جارٍ إنشاء الملف الصوتي</h2><progress id="pg" max="1" value="0"></progress><p class="dim num" id="pgT"></p><div class="row"><button type="button" data-v="stop">إيقاف</button></div>').then(v => { if (S.busy) { stop = true; Engine.kill(); } });
-  const step = (i, n) => { const g = $('#pg'); if (g) { g.value = i / n; $('#pgT').textContent = `الفقرة ${Math.min(i + 1, n)} من ${n}`; } };
+  const nameOf = q => p.opts.split ? outName([q], 'فقرة-' + String(p.paras.indexOf(q) + 1).padStart(2, '0'), when) : outName(list, '', when);
+  const inDir = S.dir && await S.dir.queryPermission({ mode: 'readwrite' }).catch(() => '') === 'granted';
+  const where = inDir ? `<b>${esc(S.dir.name)}</b>` : window.showSaveFilePicker && !inClaude ? 'تختاره عند الضغط على «حفظ»' : inClaude ? 'على جهازك، بعد الضغط على «حفظ»' : '<b>التنزيلات</b>، بعد الضغط على «حفظ»';
+  dialog(`<h2>جارٍ إنشاء الملف الصوتي</h2><dl class="info"><dt>اسم الملف</dt><dd id="pgN">${nameHtml(nameOf(list[0]))}</dd><dt>مجلد الحفظ</dt><dd>${where}</dd></dl><progress id="pg" max="1" value="0"></progress><p class="dim num" id="pgT"></p><div class="row"><button type="button" data-v="stop">إيقاف</button></div>`).then(v => { if (S.busy) { stop = true; Engine.kill(); } });
+  const step = (i, n) => { const g = $('#pg'); if (g) { g.value = i / n; $('#pgT').textContent = `الفقرة ${Math.min(i + 1, n)} من ${n}`; $('#pgN').innerHTML = nameHtml(nameOf(list[i])); } };
   const add = async (r, name) => { const id = uid(); await Store.put('blobs', id, r.blob); made.push({ id, blob: id, name, dur: r.dur, size: r.blob.size, at: Date.now() }); };
   try {
     const o = { trim: p.opts.trim, level: p.opts.level }, start = () => Engine.call('begin', { format: p.opts.format, kbps: 160 });
@@ -388,9 +391,9 @@ async function build() {
         if (custom) { await Engine.call('raw', { pcm: custom.slice() }); await Engine.call('sep', { type: 'silence', gap: half }); }
       }
       await Engine.call('voice', { pcm: await decode(await Store.get('blobs', takeOf(q).blob)), voice: paraVoice(q), opts: o });
-      if (p.opts.split) await add(await Engine.call('finish'), outName([q], 'فقرة-' + String(p.paras.indexOf(q) + 1).padStart(2, '0'), when));
+      if (p.opts.split) await add(await Engine.call('finish'), nameOf(q));
     }
-    if (!p.opts.split) await add(await Engine.call('finish'), outName(list, '', when));
+    if (!p.opts.split) await add(await Engine.call('finish'), nameOf());
     if (stop) throw new Error('cancel');
     S.saved = null; p.outputs.unshift(...made); await save(p);
     S.busy = false; dlg.close(); render();

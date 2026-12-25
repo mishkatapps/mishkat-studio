@@ -99,6 +99,8 @@ label.c{display:flex;gap:10px;align-items:center;min-height:44px;font-size:15px}
 .okbox{background:light-dark(#dcf1e6,#123d30);color:light-dark(#07543a,#b6f0d6);border-radius:12px;padding:12px 14px;display:grid;grid-template-columns:28px 1fr;gap:0 10px;align-items:center;margin:10px 0 14px}.okbox svg{width:28px;height:28px}.okbox span{grid-column:2;font-size:14px;overflow-wrap:anywhere}
 .oktxt{color:var(--ok)}.after{border-top:1px solid var(--line);padding-top:14px;display:grid;gap:8px}
 .pill{display:flex;gap:8px;align-items:center;justify-content:center;background:light-dark(#dcf1e6,#123d30);color:light-dark(#07543a,#b6f0d6);border-radius:10px;padding:6px 10px;font-size:14px;margin-bottom:8px}.pill svg{width:20px;height:20px}
+.info bdi,.fname bdi,.out bdi{white-space:nowrap}
+.info{margin:0;background:var(--soft);border-radius:12px;padding:12px 14px}.info dt{font-size:14px;color:var(--dim)}.info dd{margin:0 0 8px;overflow-wrap:anywhere}.info dd:last-child{margin:0}
 progress{width:100%;height:12px;accent-color:var(--main)}
 
 dialog{border:0;border-radius:18px;padding:24px;width:min(560px,calc(100vw - 32px));background:var(--card);color:var(--ink);max-height:88vh;overflow:auto}
